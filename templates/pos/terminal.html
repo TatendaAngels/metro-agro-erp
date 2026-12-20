@@ -6,40 +6,19 @@
 
 {% block extra_css %}
 <link rel="manifest" href="/manifest.json">
-<style>
-    .pos-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
-    @media (max-width: 1100px) { .pos-grid { grid-template-columns: 1fr; } }
-    .pos-product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 62vh; overflow-y: auto; padding-right: 4px; }
-    .pos-card {
-        background: #fff; border-radius: 12px; padding: 12px; cursor: pointer;
-        border: 1px solid var(--ma-slate-200); transition: all .12s ease;
-    }
-    .pos-card:hover { border-color: var(--ma-emerald-500); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,185,129,.12); }
-    .pos-card-name { font-weight: 700; font-size: 13px; color: var(--ma-slate-900); line-height: 1.25; }
-    .pos-card-meta { font-size: 11px; color: var(--ma-slate-500); margin-top: 2px; }
-    .pos-card-price { font-weight: 800; color: var(--ma-emerald-700); font-size: 14px; margin-top: 6px; }
-    .cart-table td, .cart-table th { padding: 8px 6px !important; font-size: 13px; }
-    .cart-qty-input { width: 64px; padding: 4px 6px; text-align: center; border-radius: 6px; border: 1px solid var(--ma-slate-200); }
-    .pos-total-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
-    .pos-grand-total { font-size: 22px; font-weight: 800; color: var(--ma-emerald-900); border-top: 2px solid var(--ma-slate-200); padding-top: 10px; }
-    .sync-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .sync-online { background: #d1fae5; color: #065f46; }
-    .sync-offline { background: #fee2e2; color: #991b1b; }
-</style>
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div class="d-flex align-items-center gap-2">
+<div class="pos-toolbar">
+    <div class="pos-toolbar-left">
         <span id="network-pill" class="sync-pill sync-online">Online</span>
-        <span id="pending-pill" class="sync-pill" style="background:#fef3c7;color:#78350f;">Pending sync: <strong id="pending-count">0</strong></span>
+        <span id="pending-pill" class="sync-pill sync-pending">Pending sync: <strong id="pending-count">0</strong></span>
         <button class="btn-ma-ghost btn-ma-sm" id="sync-now-btn" onclick="syncNow()">Sync now</button>
     </div>
-    <div class="text-muted small">Provisional offline receipts are marked NOT ZIMRA fiscal tax invoices.</div>
+    <div class="pos-note">Provisional offline receipts are marked <strong>NOT ZIMRA fiscal tax invoices</strong>.</div>
 </div>
 
 <div class="pos-grid">
-    <!-- Left: Product Search & Grid -->
     <div class="ma-card">
         <div class="ma-card-header">
             <h2 class="ma-card-title">Products</h2>
@@ -54,12 +33,11 @@
                 <div class="pos-card-price">{{ p.selling_price|money:business.default_currency }}</div>
             </div>
             {% empty %}
-            <div class="text-muted py-4">No products found. Add products in the Inventory admin first.</div>
+            <div class="text-muted py-4">No products yet. Add products in <strong>Products & Stock</strong> first.</div>
             {% endfor %}
         </div>
     </div>
 
-    <!-- Right: Cart & Checkout -->
     <div class="ma-card">
         <div class="ma-card-header">
             <h2 class="ma-card-title">Current Sale</h2>
@@ -91,9 +69,9 @@
         <div class="pos-total-row"><span>Tax</span><strong id="cart-tax">{{ 0|money:business.default_currency }}</strong></div>
         <div class="pos-total-row pos-grand-total"><span>Total</span><strong id="cart-total">{{ 0|money:business.default_currency }}</strong></div>
 
-        <div class="mt-3">
+        <div class="mt-4">
             <label class="form-label small text-muted">Payment Method</label>
-            <select id="pos-payment-method" class="ma-select mb-2">
+            <select id="pos-payment-method" class="ma-select mb-3">
                 {% for val, label in payment_methods %}
                 <option value="{{ val }}">{{ label }}</option>
                 {% endfor %}
@@ -102,7 +80,7 @@
             <input id="pos-amount" type="number" step="0.01" class="ma-input mb-3" placeholder="0.00">
 
             <button class="btn-ma w-100 py-3" onclick="checkout()">Complete Sale (F4)</button>
-            <div class="d-flex gap-2 mt-2">
+            <div class="d-flex gap-2 mt-3">
                 <button class="btn-ma-ghost btn-ma-sm flex-fill" onclick="holdSale()">Hold Sale</button>
             </div>
         </div>
@@ -123,7 +101,6 @@ if (!deviceUuid) {
     localStorage.setItem("ma_device_uuid", deviceUuid);
 }
 
-// ---- IndexedDB helper ----
 function openDB() {
     return new Promise((resolve, reject) => {
         const req = indexedDB.open("metro_agro_pos", 1);
@@ -136,7 +113,6 @@ function openDB() {
         req.onerror = () => reject(req.error);
     });
 }
-
 async function idbPut(store, value) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -146,7 +122,6 @@ async function idbPut(store, value) {
         tx.onerror = () => reject(tx.error);
     });
 }
-
 async function idbGetAll(store) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -156,7 +131,6 @@ async function idbGetAll(store) {
         req.onerror = () => reject(req.error);
     });
 }
-
 async function idbDelete(store, key) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -167,49 +141,31 @@ async function idbDelete(store, key) {
     });
 }
 
-// ---- Money & UI ----
 function money(v) { return CURRENCY + " " + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
-
 function showMsg(text, kind) {
     document.getElementById("pos-message").innerHTML =
         `<div class="alert alert-${kind} py-2 mb-0">${text}</div>`;
 }
-
 function updateNetworkPill() {
     const pill = document.getElementById("network-pill");
-    if (navigator.onLine) {
-        pill.textContent = "Online";
-        pill.className = "sync-pill sync-online";
-    } else {
-        pill.textContent = "Offline mode";
-        pill.className = "sync-pill sync-offline";
-    }
+    if (navigator.onLine) { pill.textContent = "Online"; pill.className = "sync-pill sync-online"; }
+    else { pill.textContent = "Offline mode"; pill.className = "sync-pill sync-offline"; }
 }
-
 async function refreshPendingCount() {
     const items = await idbGetAll("offline_sales");
     document.getElementById("pending-count").textContent = items.length;
 }
-
-// ---- Catalog caching ----
 async function cacheCatalogFromServer() {
     try {
         const res = await fetch("{% url 'pos:catalog' %}");
         const data = await res.json();
         cachedProducts = data.results || [];
-        for (const p of cachedProducts) {
-            await idbPut("products", p);
-        }
-    } catch (e) {
-        console.warn("Catalog fetch failed; using IndexedDB cache.");
-    }
+        for (const p of cachedProducts) await idbPut("products", p);
+    } catch (e) {}
 }
-
 async function loadCatalogFromIndexedDB() {
-    const items = await idbGetAll("products");
-    cachedProducts = items;
+    cachedProducts = await idbGetAll("products");
 }
-
 function renderProductGrid(list) {
     const grid = document.getElementById("pos-product-grid");
     if (!list.length) {
@@ -224,15 +180,12 @@ function renderProductGrid(list) {
         </div>
     `).join("");
 }
-
-// ---- Cart ----
 function addToCart(id, name, price, taxRate, unit) {
     const existing = cart.find(i => i.product_id === id);
-    if (existing) { existing.quantity += 1; }
-    else { cart.push({product_id: id, name, unit_price: Number(price), tax_rate: Number(taxRate), quantity: 1, unit}); }
+    if (existing) existing.quantity += 1;
+    else cart.push({product_id: id, name, unit_price: Number(price), tax_rate: Number(taxRate), quantity: 1, unit});
     renderCart();
 }
-
 function renderCart() {
     const body = document.getElementById("cart-body");
     if (!cart.length) {
@@ -261,17 +214,14 @@ function renderCart() {
     document.getElementById("cart-tax").textContent = money(tax);
     document.getElementById("cart-total").textContent = money(total);
 }
-
 function updateQty(idx, val) {
     const q = parseFloat(val);
-    if (isNaN(q) || q <= 0) { cart.splice(idx, 1); } else { cart[idx].quantity = q; }
+    if (isNaN(q) || q <= 0) cart.splice(idx, 1); else cart[idx].quantity = q;
     renderCart();
 }
-
 function removeItem(idx) { cart.splice(idx, 1); renderCart(); }
 function clearCart() { if (confirm("Clear current cart?")) { cart = []; renderCart(); } }
 
-// ---- Checkout (online or offline fallback) ----
 async function checkout() {
     if (!cart.length) { showMsg("Cart is empty.", "danger"); return; }
     const amount = parseFloat(document.getElementById("pos-amount").value || "0");
@@ -288,11 +238,7 @@ async function checkout() {
         payments: [{method, amount: payAmount}],
     };
 
-    if (!navigator.onLine) {
-        await saveOfflineSale(payload, total, payAmount);
-        return;
-    }
-
+    if (!navigator.onLine) { await saveOfflineSale(payload, total, payAmount); return; }
     try {
         const res = await fetch("{% url 'pos:checkout' %}", {
             method: "POST",
@@ -310,39 +256,28 @@ async function checkout() {
             showMsg(data.error || "Checkout failed.", "danger");
         }
     } catch (err) {
-        // Network failure -> fall back to offline queue
         await saveOfflineSale(payload, total, payAmount);
     }
 }
-
 async function saveOfflineSale(payload, total, payAmount) {
     const record = {
         client_transaction_uuid: payload.client_transaction_uuid,
         customer_id: payload.customer_id,
         items: payload.items,
         payments: payload.payments,
-        total,
-        payAmount,
+        total, payAmount,
         created_at: new Date().toISOString(),
     };
     await idbPut("offline_sales", record);
     await refreshPendingCount();
-    showMsg(
-        `Saved offline (${payload.client_transaction_uuid.slice(0,8)}…). ` +
-        `<strong>PROVISIONAL RECEIPT — NOT A ZIMRA FISCAL TAX INVOICE</strong>. ` +
-        `Will sync automatically when online.`,
-        "warning"
-    );
+    showMsg(`Saved offline. <strong>PROVISIONAL RECEIPT — NOT A ZIMRA FISCAL TAX INVOICE</strong>. Will sync when online.`, "warning");
     cart = []; renderCart();
     document.getElementById("pos-amount").value = "";
 }
-
-// ---- Sync queue ----
 async function syncNow() {
     if (!navigator.onLine) { showMsg("Still offline. Sales remain queued.", "warning"); return; }
     const queued = await idbGetAll("offline_sales");
     if (!queued.length) { showMsg("Nothing to sync.", "info"); return; }
-
     try {
         const res = await fetch("{% url 'pos:sync' %}", {
             method: "POST",
@@ -352,25 +287,17 @@ async function syncNow() {
         const data = await res.json();
         if (data.ok) {
             for (const d of data.details || []) {
-                if (d.status === "applied" || d.status === "duplicate") {
-                    await idbDelete("offline_sales", d.client_transaction_uuid);
-                }
+                if (d.status === "applied" || d.status === "duplicate") await idbDelete("offline_sales", d.client_transaction_uuid);
             }
             await refreshPendingCount();
-            showMsg(
-                `Sync complete: ${data.applied} applied, ${data.duplicate} duplicate, ${data.failed} failed.`,
-                data.failed ? "warning" : "success"
-            );
+            showMsg(`Sync complete: ${data.applied} applied, ${data.duplicate} duplicate, ${data.failed} failed.`, data.failed ? "warning" : "success");
             await cacheCatalogFromServer();
             renderProductGrid(cachedProducts);
         } else {
             showMsg(data.error || "Sync failed.", "danger");
         }
-    } catch (err) {
-        showMsg("Sync request failed — will retry when online.", "warning");
-    }
+    } catch (err) { showMsg("Sync request failed — will retry when online.", "warning"); }
 }
-
 async function holdSale() {
     if (!cart.length) return;
     try {
@@ -381,18 +308,12 @@ async function holdSale() {
         });
         const data = await res.json();
         if (data.ok) { showMsg("Sale held.", "info"); cart = []; renderCart(); }
-    } catch (e) {
-        showMsg("Cannot hold while offline.", "warning");
-    }
+    } catch (e) { showMsg("Cannot hold while offline.", "warning"); }
 }
-
-// ---- Keyboard shortcuts ----
 document.addEventListener("keydown", (e) => {
     if (e.key === "F2") { e.preventDefault(); document.getElementById("pos-search").focus(); }
     if (e.key === "F4") { e.preventDefault(); checkout(); }
 });
-
-// ---- Live search (server when online, local IndexedDB fallback) ----
 const searchInput = document.getElementById("pos-search");
 let searchTimer = null;
 searchInput.addEventListener("input", () => {
@@ -405,7 +326,7 @@ searchInput.addEventListener("input", () => {
                 const data = await res.json();
                 renderProductGrid(data.results || []);
                 return;
-            } catch (e) { /* fall through to local */ }
+            } catch (e) {}
         }
         const local = cachedProducts.filter(p =>
             !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode || "").includes(q)
@@ -413,17 +334,11 @@ searchInput.addEventListener("input", () => {
         renderProductGrid(local.slice(0, 30));
     }, 160);
 });
-
-// ---- Init PWA / IndexedDB / Network events ----
 async function init() {
     updateNetworkPill();
     window.addEventListener("online", () => { updateNetworkPill(); syncNow(); });
     window.addEventListener("offline", updateNetworkPill);
-
-    if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
     await cacheCatalogFromServer();
     await loadCatalogFromIndexedDB();
     if (cachedProducts.length) renderProductGrid(cachedProducts);
