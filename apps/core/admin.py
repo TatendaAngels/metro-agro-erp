@@ -1,4 +1,10 @@
 from django.contrib import admin
+from django.http import HttpResponseRedirect
+from django.urls import reverse
+
+admin.site.site_header = "METRO AGRO HARDWARE — ERP Administration"
+admin.site.site_title = "Metro Agro Hardware ERP"
+admin.site.index_title = "Business Control Center"
 from .models import (
     AuditLog, Branch, BusinessSettings, Category, UnitOfMeasure, Warehouse,
 )
@@ -24,6 +30,12 @@ class BusinessSettingsAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    def changelist_view(self, request, extra_context=None):
+        return HttpResponseRedirect(reverse("webui:business_settings"))
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        return HttpResponseRedirect(reverse("webui:business_settings"))
 
 
 @admin.register(Branch)

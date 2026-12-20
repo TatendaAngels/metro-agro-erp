@@ -444,3 +444,15 @@ p { margin: 0 0 1rem 0; }
     .ma-content { padding: 20px 18px 48px; }
     .ma-topbar { padding: 12px 18px; }
 }
+/* Sidebar logout button */
+.ma-sidebar form button.ma-nav-link {
+    background: rgba(255,255,255,0.06) !important;
+    border: 1px solid rgba(255,255,255,0.12) !important;
+    color: #fff !important;
+    margin-top: 8px;
+}
+.ma-sidebar form button.ma-nav-link:hover {
+    background: rgba(239,68,68,0.22) !important;
+    border-color: rgba(239,68,68,0.45) !important;
+    color: #fff !important;
+}

@@ -1,0 +1,39 @@
+{% extends "base_app.html" %}
+
+{% block title %}{% if is_edit %}Edit{% else %}Add{% endif %} {{ cfg.singular }} — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}{% if is_edit %}Edit {{ cfg.singular }}{% else %}New {{ cfg.singular }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:list' slug=cfg.slug %}" class="btn-ma-ghost btn-ma-sm">← Back to {{ cfg.title }}</a>
+</div>
+
+<div class="ma-card" style="max-width: 860px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for field in form %}
+                <div class="col-md-6 {% if field.name in 'description,address,notes,reason' %}col-md-12{% endif %}">
+                    <label class="form-label small text-muted fw-semibold">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="text-muted small mt-1">{{ field.help_text }}</div>
+                    {% endif %}
+                    {% if field.errors %}
+                        <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save {{ cfg.singular }}</button>
+            <a href="{% url 'webui:list' slug=cfg.slug %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Business Settings — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Business Settings{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger mb-4">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <!-- Identity & Contact -->
+    <div class="ma-card mb-4">
+        <div class="ma-card-header">
+            <h2 class="ma-card-title">Business Identity & Contact</h2>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">Business Name</label>
+                {{ form.business_name }}
+                {% if form.business_name.errors %}<div class="text-danger small">{{ form.business_name.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">Logo</label>
+                {{ form.logo }}
+                {% if biz.logo %}
+                    <div class="mt-2"><img src="{{ biz.logo.url }}" alt="Logo" style="height:44px;border-radius:8px;"></div>
+                {% endif %}
+            </div>
+            <div class="col-md-12">
+                <label class="form-label small text-muted fw-semibold">Address</label>
+                {{ form.address }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Phone</label>
+                {{ form.phone }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Email</label>
+                {{ form.email }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Default Currency</label>
+                {{ form.default_currency }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Tax & Receipt -->
+    <div class="ma-card mb-4">
+        <div class="ma-card-header">
+            <h2 class="ma-card-title">Tax & Receipt</h2>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">TIN</label>
+                {{ form.tin }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">VAT Number</label>
+                {{ form.vat_number }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Receipt Footer</label>
+                {{ form.receipt_footer }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Accounting Mappings -->
+    <div class="ma-card mb-4">
+        <div class="ma-card-header">
+            <h2 class="ma-card-title">Accounting Mappings</h2>
+            <span class="text-muted small">Select accounts from your Chart of Accounts</span>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Cash Account</label>
+                {{ form.cash_account }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Bank Account</label>
+                {{ form.bank_account }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Accounts Receivable</label>
+                {{ form.accounts_receivable }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Accounts Payable</label>
+                {{ form.accounts_payable }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Inventory Account</label>
+                {{ form.inventory_account }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Sales Income</label>
+                {{ form.sales_income_account }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">Cost of Goods Sold</label>
+                {{ form.cogs_account }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">VAT Output (Sales)</label>
+                {{ form.vat_output_account }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">VAT Input (Purchases)</label>
+                {{ form.vat_input_account }}
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-5">
+        <button type="submit" class="btn-ma">Save Business Settings</button>
+        <a href="{% url 'dashboard:home' %}" class="btn-ma-ghost">Cancel</a>
+    </div>
+</form>
+{% endblock %}

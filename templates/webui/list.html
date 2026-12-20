@@ -1,0 +1,74 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}{{ cfg.title }} — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}{{ cfg.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <div class="text-muted small">{{ total_count }} record{{ total_count|pluralize }} found</div>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="q" value="{{ q }}" class="ma-input" placeholder="Search {{ cfg.title|lower }}..." style="min-width: 260px;">
+            <button type="submit" class="btn-ma-ghost btn-ma-sm">Search</button>
+        </form>
+        {% if cfg.form_fields %}
+            <a href="{% url 'webui:create' slug=cfg.slug %}" class="btn-ma">+ Add {{ cfg.singular }}</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    {% for field_name, label in columns %}
+                        <th>{{ label }}</th>
+                    {% endfor %}
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        {% for cell in row.cells %}
+                            <td>{{ cell }}</td>
+                        {% endfor %}
+                        <td style="text-align:right; white-space:nowrap;">
+                            {% if cfg.form_fields %}
+                                <a href="{% url 'webui:edit' slug=cfg.slug pk=row.obj.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
+                            {% endif %}
+                            {% if cfg.slug == "goods-received" and not row.obj.stock_applied %}
+                                <a href="{% url 'webui:grn_receive' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Apply Stock</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{{ columns|length|add:1 }}" class="text-center text-muted py-4">
+                            No records found yet. Use the <strong>+ Add {{ cfg.singular }}</strong> button above to create one.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="d-flex justify-content-between align-items-center p-3 border-top">
+        <div class="text-muted small">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</div>
+        <div class="d-flex gap-2">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}&q={{ q }}" class="btn-ma-ghost btn-ma-sm">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}&q={{ q }}" class="btn-ma-ghost btn-ma-sm">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
