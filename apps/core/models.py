@@ -29,6 +29,45 @@ class BusinessSettings(models.Model):
     vat_number = models.CharField("VAT number", max_length=50, blank=True)
     default_currency = models.CharField(max_length=10, default="USD")
     receipt_footer = models.TextField(blank=True)
+
+    # --- Accounting mappings (configured in UI) ---
+    cash_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Default cash account",
+    )
+    bank_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Default bank account",
+    )
+    accounts_receivable = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Accounts receivable (customer debts)",
+    )
+    accounts_payable = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Accounts payable (supplier debts)",
+    )
+    inventory_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Inventory asset account",
+    )
+    sales_income_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Sales revenue account",
+    )
+    cogs_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="Cost of goods sold account",
+    )
+    vat_output_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="VAT collected on sales",
+    )
+    vat_input_account = models.ForeignKey(
+        "accounting.Account", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", help_text="VAT paid on purchases",
+    )
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
