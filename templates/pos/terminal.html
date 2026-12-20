@@ -1,0 +1,231 @@
+{% extends "base_app.html" %}
+{% load static ma_tags %}
+
+{% block title %}POS Terminal — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Point of Sale{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pos-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 1100px) { .pos-grid { grid-template-columns: 1fr; } }
+    .pos-product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+    .pos-card {
+        background: #fff; border-radius: 12px; padding: 12px; cursor: pointer;
+        border: 1px solid var(--ma-slate-200); transition: all .12s ease;
+    }
+    .pos-card:hover { border-color: var(--ma-emerald-500); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,185,129,.12); }
+    .pos-card-name { font-weight: 700; font-size: 13px; color: var(--ma-slate-900); line-height: 1.25; }
+    .pos-card-meta { font-size: 11px; color: var(--ma-slate-500); margin-top: 2px; }
+    .pos-card-price { font-weight: 800; color: var(--ma-emerald-700); font-size: 14px; margin-top: 6px; }
+    .cart-table td, .cart-table th { padding: 8px 6px !important; font-size: 13px; }
+    .cart-qty-input { width: 64px; padding: 4px 6px; text-align: center; border-radius: 6px; border: 1px solid var(--ma-slate-200); }
+    .pos-total-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+    .pos-grand-total { font-size: 22px; font-weight: 800; color: var(--ma-emerald-900); border-top: 2px solid var(--ma-slate-200); padding-top: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pos-grid">
+    <!-- Left: Product Search & Grid -->
+    <div class="ma-card">
+        <div class="ma-card-header">
+            <h2 class="ma-card-title">Products</h2>
+            <span class="text-muted small">Shortcut: F2 to focus search</span>
+        </div>
+        <input id="pos-search" class="ma-input mb-3" placeholder="Search by name, SKU or scan barcode..." autofocus>
+        <div id="pos-product-grid" class="pos-product-grid">
+            {% for p in products %}
+            <div class="pos-card" onclick='addToCart({{ p.pk }}, "{{ p.name|escapejs }}", "{{ p.selling_price }}", "{{ p.tax_rate }}", "{{ p.unit.code|escapejs }}")'>
+                <div class="pos-card-name">{{ p.name }}</div>
+                <div class="pos-card-meta">{{ p.sku }} &middot; {{ p.stock_on_hand|qty }} {{ p.unit.code }}</div>
+                <div class="pos-card-price">{{ p.selling_price|money:business.default_currency }}</div>
+            </div>
+            {% empty %}
+            <div class="text-muted py-4">No products found. Add products in the Inventory admin first.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Right: Cart & Checkout -->
+    <div class="ma-card">
+        <div class="ma-card-header">
+            <h2 class="ma-card-title">Current Sale</h2>
+            <button class="btn-ma-ghost btn-ma-sm" onclick="clearCart()">Clear</button>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label small text-muted">Customer</label>
+            <select id="pos-customer" class="ma-select">
+                <option value="">Walk-in customer</option>
+                {% for c in customers %}
+                <option value="{{ c.pk }}">{{ c.name }} ({{ c.phone|default:"no phone" }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="ma-table-wrap mb-3">
+            <table class="ma-table cart-table">
+                <thead>
+                    <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr>
+                </thead>
+                <tbody id="cart-body">
+                    <tr><td colspan="5" class="text-center text-muted py-3">Cart is empty</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pos-total-row"><span>Subtotal</span><strong id="cart-subtotal">{{ 0|money:business.default_currency }}</strong></div>
+        <div class="pos-total-row"><span>Tax</span><strong id="cart-tax">{{ 0|money:business.default_currency }}</strong></div>
+        <div class="pos-total-row pos-grand-total"><span>Total</span><strong id="cart-total">{{ 0|money:business.default_currency }}</strong></div>
+
+        <div class="mt-3">
+            <label class="form-label small text-muted">Payment Method</label>
+            <select id="pos-payment-method" class="ma-select mb-2">
+                {% for val, label in payment_methods %}
+                <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <label class="form-label small text-muted">Amount Received</label>
+            <input id="pos-amount" type="number" step="0.01" class="ma-input mb-3" placeholder="0.00">
+
+            <button class="btn-ma w-100 py-3" onclick="checkout()">Complete Sale (F4)</button>
+            <div class="d-flex gap-2 mt-2">
+                <button class="btn-ma-ghost btn-ma-sm flex-fill" onclick="holdSale()">Hold Sale</button>
+            </div>
+        </div>
+
+        <div id="pos-message" class="mt-3"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const CURRENCY = "{{ business.default_currency|default:'USD' }}";
+    let cart = [];
+
+    function money(v) { return CURRENCY + " " + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+
+    function addToCart(id, name, price, taxRate, unit) {
+        const existing = cart.find(i => i.product_id === id);
+        if (existing) { existing.quantity += 1; }
+        else { cart.push({product_id: id, name, unit_price: Number(price), tax_rate: Number(taxRate), quantity: 1, unit}); }
+        renderCart();
+    }
+
+    function renderCart() {
+        const body = document.getElementById("cart-body");
+        if (!cart.length) {
+            body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Cart is empty</td></tr>';
+        } else {
+            body.innerHTML = cart.map((item, idx) => {
+                const gross = item.unit_price * item.quantity;
+                const tax = gross * (item.tax_rate / 100);
+                const total = gross + tax;
+                return `<tr>
+                    <td><strong>${item.name}</strong><div class="text-muted small">${item.unit}</div></td>
+                    <td><input type="number" min="0.001" step="any" class="cart-qty-input" value="${item.quantity}" onchange="updateQty(${idx}, this.value)"></td>
+                    <td>${money(item.unit_price)}</td>
+                    <td><strong>${money(total)}</strong></td>
+                    <td><button class="btn-ma-danger btn-ma-sm" onclick="removeItem(${idx})">×</button></td>
+                </tr>`;
+            }).join("");
+        }
+        let subtotal = 0, tax = 0, total = 0;
+        cart.forEach(i => {
+            const g = i.unit_price * i.quantity;
+            const t = g * (i.tax_rate / 100);
+            subtotal += g; tax += t; total += g + t;
+        });
+        document.getElementById("cart-subtotal").textContent = money(subtotal);
+        document.getElementById("cart-tax").textContent = money(tax);
+        document.getElementById("cart-total").textContent = money(total);
+    }
+
+    function updateQty(idx, val) {
+        const q = parseFloat(val);
+        if (isNaN(q) || q <= 0) { cart.splice(idx, 1); } else { cart[idx].quantity = q; }
+        renderCart();
+    }
+
+    function removeItem(idx) { cart.splice(idx, 1); renderCart(); }
+    function clearCart() { if (confirm("Clear current cart?")) { cart = []; renderCart(); } }
+
+    async function checkout() {
+        if (!cart.length) { showMsg("Cart is empty.", "danger"); return; }
+        const amount = parseFloat(document.getElementById("pos-amount").value || "0");
+        const method = document.getElementById("pos-payment-method").value;
+        const customerId = document.getElementById("pos-customer").value || null;
+        const total = cart.reduce((s, i) => s + i.unit_price * i.quantity * (1 + i.tax_rate / 100), 0);
+        const payAmount = amount > 0 ? amount : total;
+
+        const payload = {
+            customer_id: customerId,
+            items: cart.map(i => ({product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price, tax_rate: i.tax_rate})),
+            payments: [{method, amount: payAmount}],
+        };
+
+        const res = await fetch("{% url 'pos:checkout' %}", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}"},
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (data.ok) {
+            showMsg(`Sale ${data.sale_number} completed. Change: ${money(data.change_due)}`, "success");
+            cart = []; renderCart();
+            document.getElementById("pos-amount").value = "";
+        } else {
+            showMsg(data.error || "Checkout failed.", "danger");
+        }
+    }
+
+    async function holdSale() {
+        if (!cart.length) return;
+        const res = await fetch("{% url 'pos:hold' %}", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}"},
+            body: JSON.stringify({label: "Held", cart}),
+        });
+        const data = await res.json();
+        if (data.ok) { showMsg("Sale held.", "info"); cart = []; renderCart(); }
+    }
+
+    function showMsg(text, kind) {
+        document.getElementById("pos-message").innerHTML =
+            `<div class="alert alert-${kind} py-2 mb-0">${text}</div>`;
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "F2") { e.preventDefault(); document.getElementById("pos-search").focus(); }
+        if (e.key === "F4") { e.preventDefault(); checkout(); }
+    });
+
+    // Live search via API
+    const searchInput = document.getElementById("pos-search");
+    let searchTimer = null;
+    searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(async () => {
+            const q = searchInput.value.trim();
+            const res = await fetch("{% url 'pos:search' %}?q=" + encodeURIComponent(q));
+            const data = await res.json();
+            const grid = document.getElementById("pos-product-grid");
+            if (!data.results.length) {
+                grid.innerHTML = '<div class="text-muted py-4">No matching products.</div>';
+                return;
+            }
+            grid.innerHTML = data.results.map(p => `
+                <div class="pos-card" onclick='addToCart(${p.id}, "${p.name.replace(/"/g, '&quot;')}", "${p.price}", "${p.tax_rate}", "${p.unit}")'>
+                    <div class="pos-card-name">${p.name}</div>
+                    <div class="pos-card-meta">${p.sku} &middot; ${p.stock} ${p.unit}</div>
+                    <div class="pos-card-price">${CURRENCY} ${Number(p.price).toFixed(2)}</div>
+                </div>
+            `).join("");
+        }, 180);
+    });
+
+    renderCart();
+</script>
+{% endblock %}

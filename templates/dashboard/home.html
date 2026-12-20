@@ -1,0 +1,130 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Executive Dashboard — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Executive Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <div class="text-muted small">Period: last {{ days }} days</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="?days=7" class="btn-ma-ghost btn-ma-sm">7D</a>
+        <a href="?days=30" class="btn-ma-ghost btn-ma-sm">30D</a>
+        <a href="{% url 'pos:terminal' %}" class="btn-ma">Open POS Terminal →</a>
+    </div>
+</div>
+
+<div class="ma-kpi-grid">
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Today's Sales</div>
+        <div class="ma-kpi-value">{{ today_sales|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">{{ today_count }} transaction{{ today_count|pluralize }}</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Period Sales ({{ days }}d)</div>
+        <div class="ma-kpi-value">{{ period_sales|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">{{ period_count }} transaction{{ period_count|pluralize }}</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Gross Profit ({{ days }}d)</div>
+        <div class="ma-kpi-value">{{ gross_profit|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">Sales minus COGS</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Inventory Value</div>
+        <div class="ma-kpi-value">{{ inventory_value|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">At purchase cost</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Customer Receivables</div>
+        <div class="ma-kpi-value">{{ customer_balance|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">Outstanding credit sales</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Supplier Payables</div>
+        <div class="ma-kpi-value">{{ supplier_balance|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">Unpaid supplier invoices</div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Recent Transactions</h2>
+                <a href="/admin/sales/sale/" class="btn-ma-ghost btn-ma-sm">View all</a>
+            </div>
+            <div class="ma-table-wrap">
+                <table class="ma-table">
+                    <thead>
+                        <tr>
+                            <th>Sale #</th>
+                            <th>Cashier</th>
+                            <th>Customer</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in recent_sales %}
+                        <tr>
+                            <td class="fw-semibold">{{ sale.sale_number }}</td>
+                            <td>{{ sale.cashier.full_name|default:sale.cashier.email|default:"—" }}</td>
+                            <td>{{ sale.customer.name|default:"Walk-in" }}</td>
+                            <td class="fw-bold">{{ sale.total|money:sale.currency }}</td>
+                            <td><span class="ma-badge ma-badge-green">{{ sale.get_status_display }}</span></td>
+                            <td class="text-muted">{{ sale.created_at|date:"H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                No sales recorded yet. Open the POS terminal to make your first sale.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="ma-card mb-4">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Low Stock Alerts</h2>
+            </div>
+            {% for p in low_stock %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <div class="fw-semibold">{{ p.name }}</div>
+                        <div class="text-muted small">{{ p.sku }}</div>
+                    </div>
+                    <span class="ma-badge ma-badge-amber">{{ p.stock_on_hand|qty }} left</span>
+                </div>
+            {% empty %}
+                <div class="text-muted small py-2">All stocked products are above reorder level.</div>
+            {% endfor %}
+        </div>
+
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Out of Stock</h2>
+            </div>
+            {% for p in out_of_stock %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <div class="fw-semibold">{{ p.name }}</div>
+                        <div class="text-muted small">{{ p.sku }}</div>
+                    </div>
+                    <span class="ma-badge ma-badge-red">0</span>
+                </div>
+            {% empty %}
+                <div class="text-muted small py-2">No out-of-stock products.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

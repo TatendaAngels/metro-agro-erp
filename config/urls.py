@@ -7,7 +7,9 @@ from django.views.generic import RedirectView
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls", namespace="accounts")),
-    path("", RedirectView.as_view(url="/admin/", permanent=False)),
+    path("", RedirectView.as_view(url="/dashboard/", permanent=False)),
+    path("dashboard/", include("apps.dashboard.urls", namespace="dashboard")),
+    path("pos/", include("apps.pos.urls", namespace="pos")),
 ]
 
 if settings.DEBUG:
