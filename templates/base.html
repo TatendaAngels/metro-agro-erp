@@ -1,0 +1,57 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}METRO AGRO HARDWARE{% endblock %}</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --ma-dark-green: #1f5f1f;
+            --ma-light-green: #6aa84f;
+            --ma-orange: #e6a11a;
+            --ma-bg: #f7f8f4;
+        }
+        body { background: var(--ma-bg); }
+        .navbar-ma { background: var(--ma-dark-green); }
+        .navbar-ma .navbar-brand, .navbar-ma .nav-link { color: #fff; }
+        .btn-ma-primary { background: var(--ma-dark-green); color: #fff; }
+        .btn-ma-primary:hover { background: var(--ma-light-green); color: #fff; }
+    </style>
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-ma mb-4">
+    <div class="container-fluid">
+        <a class="navbar-brand d-flex align-items-center" href="/">
+            <span>METRO AGRO HARDWARE</span>
+        </a>
+    </div>
+</nav>
+
+<main class="container-fluid">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="text-center text-muted py-4 mt-5 small">
+    METRO AGRO HARDWARE &middot; Whitehouse, along Bulawayo Road, Zvimba, Zimbabwe
+</footer>
+
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>
