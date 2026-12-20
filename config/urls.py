@@ -4,12 +4,16 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from apps.pos.views import pwa_manifest, pwa_service_worker
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls", namespace="accounts")),
     path("", RedirectView.as_view(url="/dashboard/", permanent=False)),
     path("dashboard/", include("apps.dashboard.urls", namespace="dashboard")),
     path("pos/", include("apps.pos.urls", namespace="pos")),
+    path("manifest.json", pwa_manifest, name="pwa_manifest"),
+    path("sw.js", pwa_service_worker, name="pwa_service_worker"),
 ]
 
 if settings.DEBUG:

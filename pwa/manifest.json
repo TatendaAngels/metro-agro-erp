@@ -1,0 +1,15 @@
+{
+  "name": "Metro Agro Hardware ERP",
+  "short_name": "MetroAgro",
+  "start_url": "/pos/",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#0f2318",
+  "icons": [
+    {
+      "src": "/static/img/logo.jpg",
+      "sizes": "580x496",
+      "type": "image/jpeg"
+    }
+  ]
+}
