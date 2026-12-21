@@ -32,7 +32,7 @@ THIRD_PARTY_APPS = [
 ]
 
 LOCAL_APPS = [
-    "apps.core",
+   "apps.core",
     "apps.accounts",
     "apps.inventory",
     "apps.purchasing",
@@ -43,6 +43,7 @@ LOCAL_APPS = [
     "apps.pos",
     "apps.sync",
     "apps.webui",
+    "apps.fiscalisation",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -156,3 +157,7 @@ BUSINESS_RECEIPT_FOOTER = config(
     default="Thank you for shopping with Metro Agro Hardware",
 )
 DEFAULT_CURRENCY = config("DEFAULT_CURRENCY", default="USD")
+# Fiscalisation adapter — default is safe NullFiscalAdapter
+# Change to "apps.fiscalisation.adapters.ZimraFDMSAdapter" only after
+# official ZIMRA FDMS integration is implemented and tested.
+FISCALISATION_ADAPTER = "apps.fiscalisation.adapters.NullFiscalAdapter"
