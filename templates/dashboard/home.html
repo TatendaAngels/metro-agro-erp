@@ -5,13 +5,27 @@
 {% block page_title %}Executive Dashboard{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <div class="text-muted small">Period: last {{ days }} days</div>
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-2">
+        <span class="text-muted small">Period: last {{ days }} days</span>
+        {% if selected_branch %}
+            <span class="ma-branch-pill">{{ selected_branch.name }}</span>
+        {% else %}
+            <span class="ma-branch-pill">All branches</span>
+        {% endif %}
     </div>
-    <div class="d-flex gap-2">
-        <a href="?days=7" class="btn-ma-ghost btn-ma-sm">7D</a>
-        <a href="?days=30" class="btn-ma-ghost btn-ma-sm">30D</a>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <input type="hidden" name="days" value="{{ days }}">
+            <select name="branch" class="ma-select" style="min-width: 180px;" onchange="this.form.submit()">
+                <option value="">All branches</option>
+                {% for b in branches %}
+                    <option value="{{ b.pk }}" {% if selected_branch and selected_branch.pk == b.pk %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        <a href="?days=7{% if selected_branch %}&branch={{ selected_branch.pk }}{% endif %}" class="btn-ma-ghost btn-ma-sm">7D</a>
+        <a href="?days=30{% if selected_branch %}&branch={{ selected_branch.pk }}{% endif %}" class="btn-ma-ghost btn-ma-sm">30D</a>
         <a href="{% url 'pos:terminal' %}" class="btn-ma">Open POS Terminal →</a>
     </div>
 </div>
@@ -124,6 +138,31 @@
             {% empty %}
                 <div class="text-muted small py-2">No out-of-stock products.</div>
             {% endfor %}
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Branch Performance (last {{ days }} days)</h2>
+            </div>
+            <div class="ma-table-wrap">
+                <table class="ma-table">
+                    <thead>
+                        <tr><th>Branch</th><th>Transactions</th><th>Sales</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for row in branch_comparison %}
+                        <tr>
+                            <td class="fw-semibold">{{ row.branch.name }} <span class="text-muted small">({{ row.branch.code }})</span></td>
+                            <td>{{ row.count }}</td>
+                            <td class="fw-bold">{{ row.sales|money:row.branch.currency }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-4">No branches yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>

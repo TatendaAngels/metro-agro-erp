@@ -14,8 +14,12 @@ urlpatterns = [
     path("manage/", include("apps.webui.urls", namespace="webui")),
     path("manifest.json", pwa_manifest, name="pwa_manifest"),
     path("sw.js", pwa_service_worker, name="pwa_service_worker"),
+    path("api/public/", include("apps.api_public.urls", namespace="api_public")),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    
+
+    

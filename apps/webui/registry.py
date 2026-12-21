@@ -15,6 +15,9 @@ from apps.purchasing.models import (
 )
 from apps.sales.models import CashReconciliation, Sale, SaleReturn
 from apps.accounts.models import User
+from apps.inventory.models import (
+    Product, StockAdjustment, StockBatch, StockCount, StockMovement, StockTransfer,
+)
 
 
 @dataclass
@@ -59,6 +62,20 @@ REGISTRY: list[UIModelConfig] = [
         search_fields=["product__name", "reference_id", "reason"],
         form_fields=[],
         readonly_fields=["product", "branch", "warehouse", "movement_type", "quantity", "reason"],
+    ),
+        UIModelConfig(
+        model=StockTransfer, slug="stock-transfers", title="Stock Transfers", singular="Transfer",
+        icon="repeat",
+        list_fields=["reference", "from_branch", "to_branch", "status", "created_at"],
+        search_fields=["reference"],
+        form_fields=["reference", "from_branch", "from_warehouse", "to_branch", "to_warehouse", "notes"],
+    ),
+    UIModelConfig(
+        model=StockCount, slug="stock-counts", title="Stock Counts", singular="Stock Count",
+        icon="check-square",
+        list_fields=["id", "branch", "warehouse", "count_date", "status", "created_at"],
+        search_fields=["notes"],
+        form_fields=["branch", "warehouse", "count_date", "notes"],
     ),
     UIModelConfig(
         model=Supplier, slug="suppliers", title="Suppliers", singular="Supplier",

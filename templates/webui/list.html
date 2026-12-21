@@ -44,6 +44,16 @@
                             {% if cfg.slug == "goods-received" and not row.obj.stock_applied %}
                                 <a href="{% url 'webui:grn_receive' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Apply Stock</a>
                             {% endif %}
+                            {% if cfg.slug == "stock-transfers" %}
+                                {% if row.obj.status == "draft" %}
+                                    <a href="{% url 'webui:transfer_dispatch' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Dispatch</a>
+                                {% elif row.obj.status == "in_transit" %}
+                                    <a href="{% url 'webui:transfer_receive' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Receive</a>
+                                {% endif %}
+                            {% endif %}
+                            {% if cfg.slug == "stock-counts" and row.obj.status == "draft" %}
+                                <a href="{% url 'webui:stock_count_approve' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Approve & Post</a>
+                            {% endif %}
                         </td>
                     </tr>
                 {% empty %}

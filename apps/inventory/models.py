@@ -269,3 +269,126 @@ class StockAdjustmentLine(models.Model):
 
     def __str__(self):
         return f"{self.product.sku}: {self.quantity_delta}"
+
+
+class StockTransfer(models.Model):
+    STATUS_DRAFT = "draft"
+    STATUS_IN_TRANSIT = "in_transit"
+    STATUS_RECEIVED = "received"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_IN_TRANSIT, "In transit"),
+        (STATUS_RECEIVED, "Received"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    reference = models.CharField(max_length=40, unique=True)
+    from_branch = models.ForeignKey(
+        "core.Branch", on_delete=models.PROTECT, related_name="transfers_out"
+    )
+    from_warehouse = models.ForeignKey(
+        "core.Warehouse", on_delete=models.PROTECT, related_name="transfers_out"
+    )
+    to_branch = models.ForeignKey(
+        "core.Branch", on_delete=models.PROTECT, related_name="transfers_in"
+    )
+    to_warehouse = models.ForeignKey(
+        "core.Warehouse", on_delete=models.PROTECT, related_name="transfers_in"
+    )
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT
+    )
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="stock_transfers_created",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="stock_transfers_approved",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} ({self.from_branch.code} → {self.to_branch.code})"
+
+
+class StockTransferLine(models.Model):
+    transfer = models.ForeignKey(
+        StockTransfer, on_delete=models.CASCADE, related_name="lines"
+    )
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    unit_cost = models.DecimalField(
+        max_digits=18, decimal_places=6, default=Decimal("0.000000")
+    )
+    batch_number = models.CharField(max_length=80, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.product.sku} x {self.quantity}"
+
+
+class StockCount(models.Model):
+    STATUS_DRAFT = "draft"
+    STATUS_APPROVED = "approved"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    branch = models.ForeignKey(
+        "core.Branch", on_delete=models.PROTECT, related_name="stock_counts"
+    )
+    warehouse = models.ForeignKey(
+        "core.Warehouse", on_delete=models.PROTECT, related_name="stock_counts"
+    )
+    count_date = models.DateField(default=timezone.localdate)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT
+    )
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="stock_counts_created",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="stock_counts_approved",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-count_date", "-id"]
+
+    def __str__(self):
+        return f"Count #{self.pk} ({self.branch.code})"
+
+
+class StockCountLine(models.Model):
+    stock_count = models.ForeignKey(
+        StockCount, on_delete=models.CASCADE, related_name="lines"
+    )
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    system_quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    counted_quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    variance = models.DecimalField(
+        max_digits=18, decimal_places=3, default=Decimal("0.000")
+    )
+    note = models.CharField(max_length=200, blank=True)
+
+    def save(self, *args, **kwargs):
+        self.variance = (self.counted_quantity or Decimal("0")) - (self.system_quantity or Decimal("0"))
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.sku}: {self.variance}"

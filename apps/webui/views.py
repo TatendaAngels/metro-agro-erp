@@ -147,3 +147,40 @@ def business_settings_2026(request):
         "form": form,
         "biz": biz,
     })
+    from apps.inventory.services import (
+    approve_stock_count, dispatch_transfer, receive_transfer,
+)
+from apps.inventory.models import StockCount, StockTransfer
+
+
+@login_required
+def transfer_dispatch(request, pk):
+    transfer = get_object_or_404(StockTransfer, pk=pk)
+    try:
+        dispatch_transfer(transfer, user=request.user)
+        messages.success(request, f"Transfer {transfer.reference} dispatched.")
+    except Exception as exc:
+        messages.error(request, str(exc))
+    return redirect("webui:list", slug="stock-transfers")
+
+
+@login_required
+def transfer_receive(request, pk):
+    transfer = get_object_or_404(StockTransfer, pk=pk)
+    try:
+        receive_transfer(transfer, user=request.user)
+        messages.success(request, f"Transfer {transfer.reference} received.")
+    except Exception as exc:
+        messages.error(request, str(exc))
+    return redirect("webui:list", slug="stock-transfers")
+
+
+@login_required
+def stock_count_approve(request, pk):
+    count = get_object_or_404(StockCount, pk=pk)
+    try:
+        approve_stock_count(count, user=request.user)
+        messages.success(request, f"Stock count #{count.pk} approved and variances posted.")
+    except Exception as exc:
+        messages.error(request, str(exc))
+    return redirect("webui:list", slug="stock-counts")
