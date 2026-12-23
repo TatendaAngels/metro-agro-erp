@@ -3,6 +3,7 @@ import uuid
 from django import forms
 from django.forms import modelform_factory
 
+from apps.core.models import Warehouse
 from apps.inventory.models import Product
 
 from .registry import UIModelConfig
@@ -48,10 +49,29 @@ def build_model_form(config: UIModelConfig):
 class SimpleProductForm(forms.ModelForm):
     """
     Plain-English product form for shop staff.
-    - Auto-generates SKU if left blank
-    - Sensible defaults for tax, status, reorder level
-    - Supports picture upload
+    - Item Code is a visible field; auto-generated if left blank.
+    - Users pick the Location / Warehouse where the opening stock sits.
+    - Every field has clear helper text and an example.
     """
+
+    item_code = forms.CharField(
+        label="Item Code",
+        required=False,
+        help_text="Your shop code for this item, e.g. SEED-01 or FERT-10. "
+                  "If you leave it blank we will create one for you.",
+        widget=forms.TextInput(attrs={
+            "class": "ma-input",
+            "placeholder": "e.g. SEED-01 (optional)",
+        }),
+    )
+
+    warehouse = forms.ModelChoiceField(
+        label="Where is this stock kept? (Warehouse / Location)",
+        queryset=Warehouse.objects.none(),
+        required=False,
+        help_text="Choose the store room or shop location where the opening stock is sitting.",
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
 
     class Meta:
         model = Product
@@ -71,11 +91,22 @@ class SimpleProductForm(forms.ModelForm):
             "name": "Product Name",
             "category": "Category",
             "unit": "Unit (how you sell it)",
-            "selling_price": "Selling Price",
-            "purchase_price": "Cost Price (what you paid)",
-            "stock_on_hand": "Opening Stock Quantity",
-            "reorder_level": "Alert me when stock reaches",
+            "selling_price": "Selling Price (what customers pay)",
+            "purchase_price": "Cost Price (what you paid per unit)",
+            "stock_on_hand": "Opening Stock Quantity (how many you have now)",
+            "reorder_level": "Low Stock Alert Level",
             "description": "Notes / Description (optional)",
+        }
+        help_texts = {
+            "image": "Upload a clear photo so cashiers can recognise the item quickly. Optional.",
+            "name": "Type the full product name customers know it by. Example: Maize Seed 10kg.",
+            "category": "Pick the group this product belongs to. Example: Seeds, Fertilisers.",
+            "unit": "How is this item sold or measured? Example: Kilogram, Bag, Piece.",
+            "selling_price": "Price you charge the customer for one unit. Example: 12.50",
+            "purchase_price": "Price you paid the supplier for one unit. Used to calculate profit.",
+            "stock_on_hand": "How many units you have right now in the shop or store room.",
+            "reorder_level": "We will warn you when stock reaches this number so you can re-order. Example: 5",
+            "description": "Any extra details (size, usage, manufacturer, etc.). Optional.",
         }
         widgets = {
             "name": forms.TextInput(attrs={
@@ -90,7 +121,7 @@ class SimpleProductForm(forms.ModelForm):
                 "class": "ma-input", "step": "0.01", "min": "0", "placeholder": "0.00"
             }),
             "stock_on_hand": forms.NumberInput(attrs={
-                "class": "ma-input", "step": "any", "min": "0", "placeholder": "0"
+                "class": "ma-input", "step": "any", "min": "0", "placeholder": "e.g. 20"
             }),
             "reorder_level": forms.NumberInput(attrs={
                 "class": "ma-input", "step": "any", "min": "0", "placeholder": "e.g. 5"
@@ -101,12 +132,138 @@ class SimpleProductForm(forms.ModelForm):
             "image": forms.ClearableFileInput(attrs={"class": "ma-input"}),
         }
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        branch = getattr(user, "default_branch", None) if user else None
+        if branch:
+            self.fields["warehouse"].queryset = branch.warehouses.filter(is_active=True)
+        else:
+            self.fields["warehouse"].queryset = Warehouse.objects.filter(is_active=True)
+
+        if self.instance and self.instance.pk:
+            self.fields["item_code"].initial = self.instance.sku
+
+    def clean_item_code(self):
+        item_code = (self.cleaned_data.get("item_code") or "").strip()
+        if item_code:
+            duplicates = Product.objects.filter(sku=item_code)
+            if self.instance.pk:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                raise forms.ValidationError("An item with this code already exists.")
+        return item_code
+
+    def clean(self):
+        cleaned = super().clean()
+        opening = cleaned.get("stock_on_hand") or 0
+        if opening < 0:
+            self.add_error("stock_on_hand", "Opening stock cannot be negative.")
+        if not self.instance.pk and opening > 0 and not cleaned.get("warehouse"):
+            self.add_error(
+                "warehouse",
+                "Please choose where the opening stock is located so we can track it correctly.",
+            )
+        return cleaned
+
     def save(self, commit=True):
         product = super().save(commit=False)
-        if not product.sku:
+        code = (self.cleaned_data.get("item_code") or "").strip()
+        if code:
+            product.sku = code
+        elif not product.sku:
             product.sku = "P-" + uuid.uuid4().hex[:8].upper()
-        if product.status is None:
+        if not product.status:
             product.status = Product.STATUS_ACTIVE
         if commit:
             product.save()
         return product
+
+
+class AddStockForm(forms.Form):
+    product = forms.ModelChoiceField(
+        label="Which product are you adding stock for?",
+        queryset=Product.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        help_text="Pick the item you received or bought.",
+    )
+    warehouse = forms.ModelChoiceField(
+        label="Where is this stock being kept?",
+        queryset=Warehouse.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        help_text="Choose the shop or store room where the goods are placed.",
+    )
+    quantity = forms.DecimalField(
+        label="Quantity Received",
+        min_value=0.001,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={
+            "class": "ma-input", "step": "any", "placeholder": "e.g. 10"
+        }),
+        help_text="How many units did you receive? Example: 10 bags.",
+    )
+    unit_cost = forms.DecimalField(
+        label="Cost Price per Unit (what you paid)",
+        min_value=0,
+        decimal_places=2,
+        required=False,
+        widget=forms.NumberInput(attrs={
+            "class": "ma-input", "step": "0.01", "placeholder": "e.g. 8.00"
+        }),
+        help_text="Used for profit calculations. You can leave it as 0 if you forgot.",
+    )
+    batch_number = forms.CharField(
+        label="Batch / Lot Number (if printed on the package)",
+        required=False,
+        widget=forms.TextInput(attrs={"class": "ma-input", "placeholder": "Optional"}),
+        help_text="Only needed for products that track batches (seeds, chemicals, feeds).",
+    )
+    expiry_date = forms.DateField(
+        label="Expiry Date (if printed on the package)",
+        required=False,
+        widget=forms.DateInput(attrs={"class": "ma-input", "type": "date"}),
+        help_text="Only needed if the product expires.",
+    )
+    reason = forms.CharField(
+        label="Note / Reason (optional)",
+        required=False,
+        widget=forms.TextInput(attrs={
+            "class": "ma-input",
+            "placeholder": "e.g. Delivery from supplier, stock correction",
+        }),
+    )
+
+    def __init__(self, *args, user=None, product=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        branch = getattr(user, "default_branch", None) if user else None
+        self.fields["product"].queryset = Product.objects.filter(
+            status=Product.STATUS_ACTIVE
+        ).order_by("name")
+        if branch:
+            warehouse_queryset = branch.warehouses.filter(is_active=True)
+        else:
+            warehouse_queryset = Warehouse.objects.filter(is_active=True)
+        self.fields["warehouse"].queryset = warehouse_queryset
+        if product:
+            self.fields["product"].initial = product.pk
+        if warehouse_queryset.count() == 1:
+            self.fields["warehouse"].initial = warehouse_queryset.first().pk
+
+    def clean(self):
+        cleaned = super().clean()
+        product = cleaned.get("product")
+        if product and product.track_batch and not cleaned.get("batch_number"):
+            self.add_error(
+                "batch_number",
+                "A batch or lot number is required for this product.",
+            )
+        if (
+            product
+            and product.track_batch
+            and product.track_expiry
+            and not cleaned.get("expiry_date")
+        ):
+            self.add_error(
+                "expiry_date",
+                "An expiry date is required for this product.",
+            )
+        return cleaned

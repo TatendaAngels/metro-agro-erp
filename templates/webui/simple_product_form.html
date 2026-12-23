@@ -8,7 +8,7 @@
     <a href="{% url 'webui:simple_products' %}" class="btn-ma-ghost btn-ma-sm">← Back to Products</a>
 </div>
 
-<div class="ma-card" style="max-width: 860px;">
+<div class="ma-card" style="max-width: 900px;">
     <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         {% if form.non_field_errors %}
@@ -25,52 +25,79 @@
                     </div>
                 {% endif %}
                 {{ form.image }}
-                <div class="text-muted small mt-1">JPG/PNG. Optional, but helps cashiers recognise the item.</div>
+                <div class="text-muted small mt-1">{{ form.image.help_text }}</div>
             </div>
 
             <div class="col-md-8">
                 <label class="form-label small text-muted fw-semibold">{{ form.name.label }}</label>
                 {{ form.name }}
+                <div class="text-muted small mt-1">{{ form.name.help_text }}</div>
                 {% if form.name.errors %}<div class="text-danger small">{{ form.name.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.item_code.label }}</label>
+                {{ form.item_code }}
+                <div class="text-muted small mt-1">{{ form.item_code.help_text }}</div>
+                {% if form.item_code.errors %}<div class="text-danger small">{{ form.item_code.errors|striptags }}</div>{% endif %}
             </div>
 
             <div class="col-md-6">
                 <label class="form-label small text-muted fw-semibold">{{ form.category.label }}</label>
                 {{ form.category }}
+                <div class="text-muted small mt-1">{{ form.category.help_text }}</div>
+                {% if form.category.errors %}<div class="text-danger small">{{ form.category.errors|striptags }}</div>{% endif %}
             </div>
 
             <div class="col-md-6">
                 <label class="form-label small text-muted fw-semibold">{{ form.unit.label }}</label>
                 {{ form.unit }}
+                <div class="text-muted small mt-1">{{ form.unit.help_text }}</div>
+                {% if form.unit.errors %}<div class="text-danger small">{{ form.unit.errors|striptags }}</div>{% endif %}
             </div>
 
             <div class="col-md-6">
                 <label class="form-label small text-muted fw-semibold">{{ form.selling_price.label }}</label>
                 {{ form.selling_price }}
+                <div class="text-muted small mt-1">{{ form.selling_price.help_text }}</div>
+                {% if form.selling_price.errors %}<div class="text-danger small">{{ form.selling_price.errors|striptags }}</div>{% endif %}
             </div>
 
             <div class="col-md-6">
                 <label class="form-label small text-muted fw-semibold">{{ form.purchase_price.label }}</label>
                 {{ form.purchase_price }}
+                <div class="text-muted small mt-1">{{ form.purchase_price.help_text }}</div>
+                {% if form.purchase_price.errors %}<div class="text-danger small">{{ form.purchase_price.errors|striptags }}</div>{% endif %}
             </div>
 
             {% if not is_edit %}
             <div class="col-md-6">
                 <label class="form-label small text-muted fw-semibold">{{ form.stock_on_hand.label }}</label>
                 {{ form.stock_on_hand }}
-                <div class="text-muted small mt-1">How many you have right now when starting.</div>
+                <div class="text-muted small mt-1">{{ form.stock_on_hand.help_text }}</div>
+                {% if form.stock_on_hand.errors %}<div class="text-danger small">{{ form.stock_on_hand.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.warehouse.label }}</label>
+                {{ form.warehouse }}
+                <div class="text-muted small mt-1">{{ form.warehouse.help_text }}</div>
+                {% if form.warehouse.errors %}<div class="text-danger small">{{ form.warehouse.errors|striptags }}</div>{% endif %}
             </div>
             {% endif %}
 
             <div class="col-md-6">
                 <label class="form-label small text-muted fw-semibold">{{ form.reorder_level.label }}</label>
                 {{ form.reorder_level }}
-                <div class="text-muted small mt-1">We will warn you when stock drops to this level.</div>
+                <div class="text-muted small mt-1">{{ form.reorder_level.help_text }}</div>
+                {% if form.reorder_level.errors %}<div class="text-danger small">{{ form.reorder_level.errors|striptags }}</div>{% endif %}
             </div>
 
             <div class="col-md-12">
                 <label class="form-label small text-muted fw-semibold">{{ form.description.label }}</label>
                 {{ form.description }}
+                <div class="text-muted small mt-1">{{ form.description.help_text }}</div>
+                {% if form.description.errors %}<div class="text-danger small">{{ form.description.errors|striptags }}</div>{% endif %}
             </div>
         </div>
 

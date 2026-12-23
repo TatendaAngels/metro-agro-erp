@@ -12,7 +12,7 @@ from apps.inventory.models import Product, StockMovement
 from apps.inventory.services import receive_stock
 from apps.purchasing.services import receive_grn
 
-from .forms import SimpleProductForm, build_model_form
+from .forms import AddStockForm, SimpleProductForm, build_model_form
 from .forms_settings import BusinessSettings2026Form
 from .registry import MODEL_MAP
 
@@ -207,29 +207,26 @@ def simple_products(request):
 
 @login_required
 def simple_product_create(request):
-    form = SimpleProductForm(request.POST or None, request.FILES or None)
+    form = SimpleProductForm(
+        request.POST or None,
+        request.FILES or None,
+        user=request.user,
+    )
     if request.method == "POST" and form.is_valid():
         product = form.save(commit=False)
         opening = product.stock_on_hand or 0
-        branch = getattr(request.user, "default_branch", None)
-        warehouse = (
-            branch.warehouses.filter(is_active=True).first() if branch else None
-        )
+        chosen_warehouse = form.cleaned_data.get("warehouse")
 
         if opening < 0:
             form.add_error("stock_on_hand", "Opening stock cannot be negative.")
-        elif opening > 0 and not branch:
+        elif opening > 0 and not chosen_warehouse:
             form.add_error(
-                "stock_on_hand",
-                "Set a default branch before entering opening stock.",
-            )
-        elif opening > 0 and not warehouse:
-            form.add_error(
-                "stock_on_hand",
-                "An active warehouse is required for opening stock.",
+                "warehouse",
+                "Please choose where the opening stock is located so we can track it correctly.",
             )
         else:
             with transaction.atomic():
+                # Stock must enter via the ledger, not directly.
                 product.stock_on_hand = 0
                 product.track_batch = False
                 product.track_expiry = False
@@ -240,16 +237,19 @@ def simple_product_create(request):
                 if opening > 0:
                     receive_stock(
                         product=product,
-                        branch=branch,
-                        warehouse=warehouse,
+                        branch=chosen_warehouse.branch,
+                        warehouse=chosen_warehouse,
                         quantity=opening,
                         unit_cost=product.purchase_price or 0,
                         movement_type=StockMovement.TYPE_OPENING,
-                        reason="Opening stock (created with product)",
+                        reason="Opening stock added when creating product",
                         user=request.user,
                     )
 
-            messages.success(request, f"Product '{product.name}' saved.")
+            messages.success(
+                request,
+                f"Product '{product.name}' saved with code {product.sku}.",
+            )
             return redirect("webui:simple_products")
 
     return render(request, "webui/simple_product_form.html", {
@@ -264,13 +264,15 @@ def simple_product_edit(request, pk):
         request.POST or None,
         request.FILES or None,
         instance=product,
+        user=request.user,
     )
     form.fields["stock_on_hand"].required = False
     if request.method == "POST" and form.is_valid():
-        obj = form.save(commit=False)
-        obj.stock_on_hand = Product.objects.only("stock_on_hand").get(
+        current_stock = Product.objects.only("stock_on_hand").get(
             pk=product.pk
         ).stock_on_hand
+        obj = form.save(commit=False)
+        obj.stock_on_hand = current_stock
         obj.save()
         messages.success(request, f"Product '{obj.name}' updated.")
         return redirect("webui:simple_products")
@@ -278,3 +280,50 @@ def simple_product_edit(request, pk):
     return render(request, "webui/simple_product_form.html", {
         "form": form, "product": product, "is_edit": True,
     })
+
+
+@login_required
+def add_stock(request):
+    product_id = request.GET.get("product")
+    initial_product = (
+        Product.objects.filter(
+            pk=product_id,
+            status=Product.STATUS_ACTIVE,
+        ).first()
+        if product_id
+        else None
+    )
+
+    form = AddStockForm(
+        request.POST or None,
+        user=request.user,
+        product=initial_product,
+    )
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        product = data["product"]
+        warehouse = data["warehouse"]
+        try:
+            receive_stock(
+                product=product,
+                branch=warehouse.branch,
+                warehouse=warehouse,
+                quantity=data["quantity"],
+                unit_cost=data["unit_cost"] or product.purchase_price,
+                movement_type=StockMovement.TYPE_RECEIPT,
+                batch_number=data.get("batch_number") or "",
+                expiry_date=data.get("expiry_date"),
+                reason=data.get("reason") or "Stock added by staff",
+                reference_type="ManualAddStock",
+                user=request.user,
+            )
+        except ValueError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Added {data['quantity']} {product.unit.code} of {product.name} to {warehouse.name}.",
+            )
+            return redirect("webui:simple_products")
+
+    return render(request, "webui/add_stock.html", {"form": form})
