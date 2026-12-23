@@ -1,0 +1,83 @@
+{% extends "base_app.html" %}
+
+{% block title %}{% if is_edit %}Edit{% else %}Add{% endif %} Product — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Product{% else %}Add New Product{% endif %}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_products' %}" class="btn-ma-ghost btn-ma-sm">← Back to Products</a>
+</div>
+
+<div class="ma-card" style="max-width: 860px;">
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold">{{ form.image.label }}</label>
+                {% if product and product.image %}
+                    <div class="mb-2">
+                        <img src="{{ product.image.url }}" alt=""
+                             style="width:90px;height:90px;object-fit:cover;border-radius:12px;border:1px solid #e2e8f0;">
+                    </div>
+                {% endif %}
+                {{ form.image }}
+                <div class="text-muted small mt-1">JPG/PNG. Optional, but helps cashiers recognise the item.</div>
+            </div>
+
+            <div class="col-md-8">
+                <label class="form-label small text-muted fw-semibold">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="text-danger small">{{ form.name.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.category.label }}</label>
+                {{ form.category }}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.unit.label }}</label>
+                {{ form.unit }}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.selling_price.label }}</label>
+                {{ form.selling_price }}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.purchase_price.label }}</label>
+                {{ form.purchase_price }}
+            </div>
+
+            {% if not is_edit %}
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.stock_on_hand.label }}</label>
+                {{ form.stock_on_hand }}
+                <div class="text-muted small mt-1">How many you have right now when starting.</div>
+            </div>
+            {% endif %}
+
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">{{ form.reorder_level.label }}</label>
+                {{ form.reorder_level }}
+                <div class="text-muted small mt-1">We will warn you when stock drops to this level.</div>
+            </div>
+
+            <div class="col-md-12">
+                <label class="form-label small text-muted fw-semibold">{{ form.description.label }}</label>
+                {{ form.description }}
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save Product</button>
+            <a href="{% url 'webui:simple_products' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

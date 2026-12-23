@@ -28,6 +28,9 @@
         <div id="pos-product-grid" class="pos-product-grid">
             {% for p in products %}
             <div class="pos-card" onclick='addToCart({{ p.pk }}, "{{ p.name|escapejs }}", "{{ p.selling_price }}", "{{ p.tax_rate }}", "{{ p.unit.code|escapejs }}")'>
+                {% if p.image %}
+                    <img src="{{ p.image.url }}" alt="" style="width:100%;height:84px;object-fit:cover;border-radius:8px;margin-bottom:6px;">
+                {% endif %}
                 <div class="pos-card-name">{{ p.name }}</div>
                 <div class="pos-card-meta">{{ p.sku }} &middot; {{ p.stock_on_hand|qty }} {{ p.unit.code }}</div>
                 <div class="pos-card-price">{{ p.selling_price|money:business.default_currency }}</div>
@@ -168,17 +171,46 @@ async function loadCatalogFromIndexedDB() {
 }
 function renderProductGrid(list) {
     const grid = document.getElementById("pos-product-grid");
+    grid.replaceChildren();
     if (!list.length) {
-        grid.innerHTML = '<div class="text-muted py-4">No matching products.</div>';
+        const emptyMessage = document.createElement("div");
+        emptyMessage.className = "text-muted py-4";
+        emptyMessage.textContent = "No matching products.";
+        grid.appendChild(emptyMessage);
         return;
     }
-    grid.innerHTML = list.map(p => `
-        <div class="pos-card" onclick='addToCart(${p.id}, "${p.name.replace(/"/g, '&quot;')}", "${p.price}", "${p.tax_rate}", "${p.unit}")'>
-            <div class="pos-card-name">${p.name}</div>
-            <div class="pos-card-meta">${p.sku} &middot; ${p.stock} ${p.unit}</div>
-            <div class="pos-card-price">${CURRENCY} ${Number(p.price).toFixed(2)}</div>
-        </div>
-    `).join("");
+    for (const p of list) {
+        const card = document.createElement("div");
+        card.className = "pos-card";
+        card.addEventListener("click", () => {
+            addToCart(p.id, p.name, p.price, p.tax_rate, p.unit);
+        });
+
+        if (p.image) {
+            const image = document.createElement("img");
+            image.src = p.image;
+            image.alt = "";
+            image.style.cssText = "width:100%;height:84px;object-fit:cover;border-radius:8px;margin-bottom:6px;";
+            card.appendChild(image);
+        }
+
+        const name = document.createElement("div");
+        name.className = "pos-card-name";
+        name.textContent = p.name;
+        card.appendChild(name);
+
+        const meta = document.createElement("div");
+        meta.className = "pos-card-meta";
+        meta.textContent = `${p.sku} \u00b7 ${p.stock} ${p.unit}`;
+        card.appendChild(meta);
+
+        const price = document.createElement("div");
+        price.className = "pos-card-price";
+        price.textContent = `${CURRENCY} ${Number(p.price).toFixed(2)}`;
+        card.appendChild(price);
+
+        grid.appendChild(card);
+    }
 }
 function addToCart(id, name, price, taxRate, unit) {
     const existing = cart.find(i => i.product_id === id);

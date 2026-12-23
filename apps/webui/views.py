@@ -2,15 +2,17 @@ from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.core.models import BusinessSettings
-from apps.inventory.models import Product
+from apps.inventory.models import Product, StockMovement
+from apps.inventory.services import receive_stock
 from apps.purchasing.services import receive_grn
 
-from .forms import build_model_form
+from .forms import SimpleProductForm, build_model_form
 from .forms_settings import BusinessSettings2026Form
 from .registry import MODEL_MAP
 
@@ -184,3 +186,95 @@ def stock_count_approve(request, pk):
     except Exception as exc:
         messages.error(request, str(exc))
     return redirect("webui:list", slug="stock-counts")
+
+
+@login_required
+def simple_products(request):
+    """Friendly product list with pictures, search, and stock badges."""
+    q = (request.GET.get("q") or "").strip()
+    qs = Product.objects.select_related("category", "unit").order_by("name")
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q) | Q(sku__icontains=q) | Q(barcode__icontains=q)
+        )
+    products = qs[:200]
+    return render(request, "webui/simple_products.html", {
+        "products": products,
+        "q": q,
+        "total": qs.count(),
+    })
+
+
+@login_required
+def simple_product_create(request):
+    form = SimpleProductForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        product = form.save(commit=False)
+        opening = product.stock_on_hand or 0
+        branch = getattr(request.user, "default_branch", None)
+        warehouse = (
+            branch.warehouses.filter(is_active=True).first() if branch else None
+        )
+
+        if opening < 0:
+            form.add_error("stock_on_hand", "Opening stock cannot be negative.")
+        elif opening > 0 and not branch:
+            form.add_error(
+                "stock_on_hand",
+                "Set a default branch before entering opening stock.",
+            )
+        elif opening > 0 and not warehouse:
+            form.add_error(
+                "stock_on_hand",
+                "An active warehouse is required for opening stock.",
+            )
+        else:
+            with transaction.atomic():
+                product.stock_on_hand = 0
+                product.track_batch = False
+                product.track_expiry = False
+                product.tax_rate = product.tax_rate or 0
+                product.status = Product.STATUS_ACTIVE
+                product.save()
+
+                if opening > 0:
+                    receive_stock(
+                        product=product,
+                        branch=branch,
+                        warehouse=warehouse,
+                        quantity=opening,
+                        unit_cost=product.purchase_price or 0,
+                        movement_type=StockMovement.TYPE_OPENING,
+                        reason="Opening stock (created with product)",
+                        user=request.user,
+                    )
+
+            messages.success(request, f"Product '{product.name}' saved.")
+            return redirect("webui:simple_products")
+
+    return render(request, "webui/simple_product_form.html", {
+        "form": form, "is_edit": False,
+    })
+
+
+@login_required
+def simple_product_edit(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    form = SimpleProductForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=product,
+    )
+    form.fields["stock_on_hand"].required = False
+    if request.method == "POST" and form.is_valid():
+        obj = form.save(commit=False)
+        obj.stock_on_hand = Product.objects.only("stock_on_hand").get(
+            pk=product.pk
+        ).stock_on_hand
+        obj.save()
+        messages.success(request, f"Product '{obj.name}' updated.")
+        return redirect("webui:simple_products")
+
+    return render(request, "webui/simple_product_form.html", {
+        "form": form, "product": product, "is_edit": True,
+    })

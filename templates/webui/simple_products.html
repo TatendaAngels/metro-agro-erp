@@ -1,0 +1,78 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Products — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Products{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div class="text-muted small">{{ total }} product{{ total|pluralize }}</div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="q" value="{{ q }}" class="ma-input"
+                   placeholder="Search product by name..." style="min-width: 260px;">
+            <button type="submit" class="btn-ma-ghost btn-ma-sm">Search</button>
+        </form>
+        <a href="{% url 'webui:simple_product_add' %}" class="btn-ma">+ Add Product</a>
+    </div>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th style="width:70px;">Picture</th>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>In Stock</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td>
+                        {% if p.image %}
+                            <img src="{{ p.image.url }}" alt="{{ p.name }}"
+                                 style="width:48px;height:48px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;">
+                        {% else %}
+                            <div style="width:48px;height:48px;border-radius:10px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-weight:800;">
+                                {{ p.name|slice:":1"|upper }}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-bold">{{ p.name }}</div>
+                        <div class="text-muted small">{{ p.sku }}</div>
+                    </td>
+                    <td>{{ p.category.name }}</td>
+                    <td class="fw-bold">{{ p.selling_price|money:business.default_currency }}</td>
+                    <td>
+                        {% if p.is_out_of_stock %}
+                            <span class="ma-badge ma-badge-red">Out of stock</span>
+                        {% elif p.is_low_stock %}
+                            <span class="ma-badge ma-badge-amber">{{ p.stock_on_hand|qty }} {{ p.unit.code }} (low)</span>
+                        {% else %}
+                            <span class="ma-badge ma-badge-green">{{ p.stock_on_hand|qty }} {{ p.unit.code }}</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="ma-badge ma-badge-slate">{{ p.get_status_display }}</span></td>
+                    <td style="text-align:right;white-space:nowrap;">
+                        <a href="{% url 'webui:simple_product_edit' pk=p.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        No products yet. Click <strong>+ Add Product</strong> above to add your first product.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

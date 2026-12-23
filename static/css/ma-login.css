@@ -1,0 +1,237 @@
+/* ============================================================
+   METRO AGRO HARDWARE — 2026 Login Experience
+   ============================================================ */
+.login-page {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(16, 185, 129, 0.22), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(245, 158, 11, 0.16), transparent 45%),
+        linear-gradient(135deg, #07140d 0%, #0f2318 45%, #123222 100%);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.login-shell {
+    width: 100%;
+    max-width: 980px;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255,255,255,0.06);
+    background: #fff;
+}
+
+/* Left brand panel */
+.login-brand-panel {
+    background:
+        radial-gradient(circle at top left, rgba(16, 185, 129, 0.35), transparent 55%),
+        linear-gradient(160deg, #0b1f14 0%, #163524 100%);
+    color: #e8f7ee;
+    padding: 48px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+}
+.login-brand-panel::after {
+    content: "";
+    position: absolute;
+    right: -80px; bottom: -80px;
+    width: 260px; height: 260px;
+    border-radius: 50%;
+    border: 42px solid rgba(245, 158, 11, 0.14);
+}
+.login-brand-logo {
+    width: 64px; height: 64px;
+    border-radius: 16px;
+    object-fit: cover;
+    background: #fff;
+    padding: 4px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+.login-brand-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    margin: 22px 0 6px;
+    color: #fff;
+    line-height: 1.2;
+}
+.login-brand-sub {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: #34d399;
+}
+.login-brand-points {
+    list-style: none;
+    padding: 0;
+    margin: 34px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13.5px;
+    color: #c8e6d5;
+}
+.login-brand-points li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.login-brand-points li::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 4px rgba(16,185,129,0.2);
+}
+
+/* Right form panel */
+.login-form-panel {
+    padding: 48px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #ffffff;
+}
+.login-form-heading {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 6px;
+    letter-spacing: -0.02em;
+}
+.login-form-sub {
+    font-size: 13.5px;
+    color: #64748b;
+    margin: 0 0 28px;
+}
+
+.login-field {
+    margin-bottom: 18px;
+}
+.login-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #475569;
+    margin-bottom: 7px;
+}
+.login-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.login-input-icon {
+    position: absolute;
+    left: 14px;
+    width: 18px; height: 18px;
+    color: #94a3b8;
+    pointer-events: none;
+}
+.login-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 46px 0 42px;
+    border-radius: 12px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    font-size: 14.5px;
+    font-family: inherit;
+    color: #0f172a;
+    transition: border-color .18s, background .18s, box-shadow .18s;
+}
+.login-input:hover {
+    border-color: #cbd5e1;
+}
+.login-input:focus {
+    outline: none;
+    background: #fff;
+    border-color: #10b981;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);
+}
+.login-input::placeholder {
+    color: #94a3b8;
+}
+.login-toggle-password {
+    position: absolute;
+    right: 10px;
+    background: transparent;
+    border: none;
+    padding: 6px;
+    cursor: pointer;
+    color: #64748b;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.login-toggle-password:hover {
+    color: #0f172a;
+    background: #f1f5f9;
+}
+.login-error {
+    color: #dc2626;
+    font-size: 12.5px;
+    margin-top: 6px;
+    font-weight: 500;
+}
+.login-alert {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.login-submit {
+    width: 100%;
+    height: 50px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1d6b43 0%, #10b981 100%);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    margin-top: 8px;
+    box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28);
+    transition: transform .15s, box-shadow .15s, filter .15s;
+}
+.login-submit:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    box-shadow: 0 14px 30px rgba(16, 185, 129, 0.35);
+}
+.login-submit:active {
+    transform: translateY(0);
+}
+
+.login-footer {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid #f1f5f9;
+    font-size: 12px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+@media (max-width: 860px) {
+    .login-shell { grid-template-columns: 1fr; max-width: 460px; }
+    .login-brand-panel { display: none; }
+    .login-form-panel { padding: 34px 28px; }
+}
