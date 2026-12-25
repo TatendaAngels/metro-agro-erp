@@ -1,13 +1,22 @@
+import csv
+import io
+from decimal import Decimal
+
 from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.core.models import BusinessSettings, ReceiptSettings, UnitOfMeasure
+from apps.core.models import (
+    BusinessSettings,
+    Category,
+    ReceiptSettings,
+    UnitOfMeasure,
+)
 from apps.inventory.models import Product, StockMovement
 from apps.inventory.services import (
     InsufficientStockError,
@@ -25,6 +34,7 @@ from .forms import (
 )
 from .forms_settings import BusinessSettings2026Form, ReceiptSettingsForm
 from .registry import MODEL_MAP
+from . import io_services
 
 
 @login_required
@@ -445,3 +455,167 @@ def remove_stock(request):
             return redirect("webui:stock_hub")
 
     return render(request, "webui/remove_stock.html", {"form": form})
+
+
+@login_required
+def import_export_home(request):
+    return render(request, "webui/import_export.html")
+
+
+@login_required
+def download_template_csv(request, kind):
+    if kind == "products":
+        headers = io_services.PRODUCT_IMPORT_HEADERS
+        example = [
+            "Maize Seed 10kg", "SEED-MAIZE-10", "Seeds", "kg",
+            "12.50", "8.00", "20", "5", "Hybrid maize seed",
+        ]
+        filename = "products_import_template.csv"
+    else:
+        return HttpResponse(status=404)
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    writer.writerow(example)
+    response = HttpResponse(output.getvalue(), content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def import_products_preview(request):
+    if request.method != "POST" or not request.FILES.get("file"):
+        messages.error(request, "Please choose a CSV file to upload.")
+        return redirect("webui:import_export_home")
+
+    uploaded = request.FILES["file"]
+    try:
+        decoded = uploaded.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        messages.error(request, "The uploaded file must be a UTF-8 encoded CSV.")
+        return redirect("webui:import_export_home")
+
+    reader = csv.DictReader(io.StringIO(decoded))
+    rows = list(reader)
+    valid_rows, errors = io_services.validate_product_rows(rows)
+    request.session["pending_product_import"] = [
+        {
+            "name": row["name"],
+            "item_code": row["item_code"],
+            "category": row["category"].pk,
+            "unit": row["unit"].pk,
+            "selling_price": str(row["selling_price"]),
+            "purchase_price": str(row["purchase_price"]),
+            "opening_stock": str(row["opening_stock"]),
+            "reorder_level": str(row["reorder_level"]),
+            "description": row["description"],
+            "row": row["row"],
+        }
+        for row in valid_rows
+    ]
+
+    return render(request, "webui/import_preview.html", {
+        "valid_count": len(valid_rows),
+        "error_count": len(errors),
+        "errors": errors,
+        "valid_rows": valid_rows[:20],
+    })
+
+
+@login_required
+def import_products_confirm(request):
+    if request.method != "POST":
+        return redirect("webui:import_export_home")
+
+    pending = request.session.get("pending_product_import") or []
+    if not pending:
+        messages.warning(request, "Nothing to import.")
+        return redirect("webui:import_export_home")
+
+    hydrated = []
+    missing_references = []
+    for row in pending:
+        category = Category.objects.filter(pk=row["category"]).first()
+        unit = UnitOfMeasure.objects.filter(pk=row["unit"]).first()
+        if not category or not unit:
+            missing_references.append(row.get("name") or row.get("item_code"))
+            continue
+        hydrated.append({
+            "name": row["name"],
+            "item_code": row["item_code"],
+            "category": category,
+            "unit": unit,
+            "selling_price": Decimal(row["selling_price"]),
+            "purchase_price": Decimal(row["purchase_price"]),
+            "opening_stock": Decimal(row["opening_stock"]),
+            "reorder_level": Decimal(row["reorder_level"]),
+            "description": row["description"],
+        })
+
+    if missing_references:
+        messages.error(
+            request,
+            "Some category or unit selections no longer exist. Upload the CSV again "
+            "after refreshing the affected rows.",
+        )
+        return redirect("webui:import_export_home")
+
+    created, skipped_stock = io_services.import_products_from_valid_rows(
+        hydrated,
+        request.user,
+    )
+    request.session.pop("pending_product_import", None)
+    message = f"Imported {created} product(s)."
+    if skipped_stock:
+        message += f" {skipped_stock} had opening stock skipped (no warehouse)."
+    messages.success(request, message)
+    return redirect("webui:simple_products")
+
+
+@login_required
+def export_products_csv_view(request):
+    csv_data = io_services.export_products_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="products.csv"'
+    return response
+
+
+@login_required
+def export_customers_csv_view(request):
+    csv_data = io_services.export_customers_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="customers.csv"'
+    return response
+
+
+@login_required
+def export_stock_csv_view(request):
+    csv_data = io_services.export_stock_movements_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="stock_movements.csv"'
+    return response
+
+
+@login_required
+def export_sales_csv_view(request):
+    csv_data = io_services.export_sales_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="sales.csv"'
+    return response
+
+
+@login_required
+def export_excel_view(request):
+    workbook_buffer = io_services.export_workbook_xlsx()
+    response = HttpResponse(
+        workbook_buffer.getvalue(),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        ),
+    )
+    response["Content-Disposition"] = (
+        'attachment; filename="metro_agro_erp_export.xlsx"'
+    )
+    return response

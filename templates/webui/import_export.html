@@ -1,0 +1,46 @@
+{% extends "base_app.html" %}
+
+{% block title %}Import & Export — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Import & Export{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="ma-card h-100">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Import Products (CSV)</h2>
+            </div>
+            <p class="text-muted small">
+                Upload a CSV file to bulk-create products. Step 1: download the template and fill it in Excel.
+                Step 2: upload it here. You will see a preview and error report before anything is saved.
+            </p>
+
+            <a href="{% url 'webui:download_template' kind='products' %}" class="btn-ma-ghost mb-3">⬇ Download Product Template (CSV)</a>
+
+            <form method="post" action="{% url 'webui:import_products_preview' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <label class="form-label small text-muted fw-semibold">Choose your CSV file</label>
+                <input type="file" name="file" accept=".csv" class="ma-input mb-3" required>
+                <button type="submit" class="btn-ma">Preview Import</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="ma-card h-100">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Export Data</h2>
+            </div>
+            <p class="text-muted small">Download your shop data in CSV or Excel for reporting, backup, or use in Excel/Google Sheets.</p>
+
+            <div class="d-flex flex-column gap-2">
+                <a href="{% url 'webui:export_excel' %}" class="btn-ma">📊 Export Excel (Products, Sales, Stock)</a>
+                <a href="{% url 'webui:export_products_csv' %}" class="btn-ma-ghost">⬇ Export Products (CSV)</a>
+                <a href="{% url 'webui:export_customers_csv' %}" class="btn-ma-ghost">⬇ Export Customers (CSV)</a>
+                <a href="{% url 'webui:export_stock_csv' %}" class="btn-ma-ghost">⬇ Export Stock Movements (CSV)</a>
+                <a href="{% url 'webui:export_sales_csv' %}" class="btn-ma-ghost">⬇ Export Sales (CSV)</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

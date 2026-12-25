@@ -1,0 +1,90 @@
+{% extends "base_app.html" %}
+
+{% block title %}Import Preview — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Import Preview{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:import_export_home' %}" class="btn-ma-ghost btn-ma-sm">← Back to Import & Export</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="ma-kpi">
+            <div class="ma-kpi-label">Valid Rows Ready to Import</div>
+            <div class="ma-kpi-value">{{ valid_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="ma-kpi">
+            <div class="ma-kpi-label">Rows With Errors</div>
+            <div class="ma-kpi-value">{{ error_count }}</div>
+        </div>
+    </div>
+</div>
+
+{% if error_count > 0 %}
+<div class="ma-card mb-4">
+    <div class="ma-card-header">
+        <h2 class="ma-card-title">Errors Found (fix these rows in your CSV)</h2>
+    </div>
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr><th>Row</th><th>Code</th><th>Name</th><th>Problem</th></tr>
+            </thead>
+            <tbody>
+                {% for e in errors %}
+                <tr>
+                    <td class="fw-bold">#{{ e.row }}</td>
+                    <td>{{ e.code|default:"—" }}</td>
+                    <td>{{ e.name|default:"—" }}</td>
+                    <td class="text-danger">{{ e.errors|join:"; " }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="text-muted small mt-2">
+        Rows with errors will NOT be imported. You can still import the valid rows below, or fix the CSV and upload again.
+    </div>
+</div>
+{% endif %}
+
+{% if valid_count > 0 %}
+<div class="ma-card">
+    <div class="ma-card-header">
+        <h2 class="ma-card-title">Sample of Valid Rows</h2>
+    </div>
+    <div class="ma-table-wrap mb-3">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Name</th><th>Item Code</th><th>Category</th><th>Unit</th>
+                    <th>Selling</th><th>Cost</th><th>Opening</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in valid_rows %}
+                <tr>
+                    <td class="fw-semibold">{{ r.name }}</td>
+                    <td>{{ r.item_code|default:"(auto)" }}</td>
+                    <td>{{ r.category.name }}</td>
+                    <td>{{ r.unit.code }}</td>
+                    <td>{{ r.selling_price }}</td>
+                    <td>{{ r.purchase_price }}</td>
+                    <td>{{ r.opening_stock }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <form method="post" action="{% url 'webui:import_products_confirm' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ma">Confirm Import {{ valid_count }} Product(s)</button>
+        <a href="{% url 'webui:import_export_home' %}" class="btn-ma-ghost">Cancel</a>
+    </form>
+</div>
+{% endif %}
+{% endblock %}
