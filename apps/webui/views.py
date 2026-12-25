@@ -7,13 +7,13 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.core.models import BusinessSettings
+from apps.core.models import BusinessSettings, ReceiptSettings, UnitOfMeasure
 from apps.inventory.models import Product, StockMovement
 from apps.inventory.services import receive_stock
 from apps.purchasing.services import receive_grn
 
-from .forms import AddStockForm, SimpleProductForm, build_model_form
-from .forms_settings import BusinessSettings2026Form
+from .forms import AddStockForm, SimpleProductForm, UnitForm, build_model_form
+from .forms_settings import BusinessSettings2026Form, ReceiptSettingsForm
 from .registry import MODEL_MAP
 
 
@@ -327,3 +327,49 @@ def add_stock(request):
             return redirect("webui:simple_products")
 
     return render(request, "webui/add_stock.html", {"form": form})
+
+
+@login_required
+def simple_units(request):
+    units = UnitOfMeasure.objects.all().order_by("name")
+    return render(request, "webui/simple_units.html", {"units": units})
+
+
+@login_required
+def simple_unit_create(request):
+    form = UnitForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Unit saved.")
+        return redirect("webui:simple_units")
+    return render(request, "webui/simple_unit_form.html", {
+        "form": form, "is_edit": False,
+    })
+
+
+@login_required
+def simple_unit_edit(request, pk):
+    unit = get_object_or_404(UnitOfMeasure, pk=pk)
+    form = UnitForm(request.POST or None, instance=unit)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Unit updated.")
+        return redirect("webui:simple_units")
+    return render(request, "webui/simple_unit_form.html", {
+        "form": form, "unit": unit, "is_edit": True,
+    })
+
+
+@login_required
+def receipt_designer(request):
+    receipt_settings = ReceiptSettings.get_solo()
+    form = ReceiptSettingsForm(request.POST or None, instance=receipt_settings)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Receipt settings saved.")
+        return redirect("webui:receipt_designer")
+    return render(request, "webui/receipt_designer.html", {
+        "form": form,
+        "receipt": receipt_settings,
+        "biz": BusinessSettings.get_solo(),
+    })

@@ -1,7 +1,7 @@
 from django import forms
 
 from apps.accounting.models import Account
-from apps.core.models import BusinessSettings
+from apps.core.models import BusinessSettings, ReceiptSettings
 
 
 class BusinessSettings2026Form(forms.ModelForm):
@@ -38,3 +38,27 @@ class BusinessSettings2026Form(forms.ModelForm):
             self.fields[field_name].queryset = active_accounts
             self.fields[field_name].widget.attrs["class"] = "ma-select"
             self.fields[field_name].required = False
+
+
+class ReceiptSettingsForm(forms.ModelForm):
+    class Meta:
+        model = ReceiptSettings
+        fields = [
+            "paper_size",
+            "show_logo",
+            "show_business_name",
+            "show_address",
+            "show_phone",
+            "show_tin_vat",
+            "show_cashier",
+            "show_customer",
+            "show_tax_lines",
+            "show_payment_method",
+            "header_text",
+            "footer_text",
+        ]
+        widgets = {
+            "paper_size": forms.Select(attrs={"class": "ma-select"}),
+            "header_text": forms.TextInput(attrs={"class": "ma-input"}),
+            "footer_text": forms.TextInput(attrs={"class": "ma-input"}),
+        }

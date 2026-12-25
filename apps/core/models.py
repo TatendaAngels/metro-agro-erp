@@ -194,3 +194,51 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"[{self.timestamp:%Y-%m-%d %H:%M}] {self.user} {self.action} {self.entity_type}"
+
+
+class ReceiptSettings(models.Model):
+    PAPER_80 = "80mm"
+    PAPER_58 = "58mm"
+    PAPER_A4 = "A4"
+    PAPER_CHOICES = [
+        (PAPER_80, "80mm Thermal (Default POS Printer)"),
+        (PAPER_58, "58mm Small Thermal"),
+        (PAPER_A4, "A4 Paper"),
+    ]
+
+    paper_size = models.CharField(
+        max_length=10, choices=PAPER_CHOICES, default=PAPER_80
+    )
+    show_logo = models.BooleanField(default=True)
+    show_business_name = models.BooleanField(default=True)
+    show_address = models.BooleanField(default=True)
+    show_phone = models.BooleanField(default=True)
+    show_tin_vat = models.BooleanField(default=False)
+    show_cashier = models.BooleanField(default=True)
+    show_customer = models.BooleanField(default=True)
+    show_tax_lines = models.BooleanField(default=True)
+    show_payment_method = models.BooleanField(default=True)
+    header_text = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Optional line printed at the top, e.g. 'Wholesale & Retail'.",
+    )
+    footer_text = models.CharField(
+        max_length=250,
+        blank=True,
+        default="Thank you for shopping with us!",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self):
+        return "Receipt Settings"

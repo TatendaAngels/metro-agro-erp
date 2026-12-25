@@ -1,0 +1,171 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block title %}Receipt Designer — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Receipt Designer{% endblock %}
+
+{% block extra_css %}
+<style>
+    .rd-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 1000px) { .rd-grid { grid-template-columns: 1fr; } }
+    .rd-preview-wrap {
+        background: #e2e8f0;
+        border-radius: 16px;
+        padding: 24px;
+        display: flex;
+        justify-content: center;
+    }
+    .rd-paper {
+        background: #fff;
+        color: #000;
+        font-family: 'Courier New', monospace;
+        font-size: 12px;
+        line-height: 1.45;
+        padding: 14px 12px;
+        box-shadow: 0 8px 24px rgba(15,23,42,.18);
+        border-radius: 4px;
+    }
+    .rd-paper.paper-80mm { width: 302px; }
+    .rd-paper.paper-58mm { width: 219px; font-size: 11px; }
+    .rd-paper.paper-A4 { width: 420px; font-size: 13px; }
+    .rd-center { text-align: center; }
+    .rd-line { border-top: 1px dashed #000; margin: 8px 0; }
+    .rd-row { display: flex; justify-content: space-between; gap: 8px; }
+    .rd-small { font-size: 11px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<form method="post" novalidate id="receipt-form">
+    {% csrf_token %}
+    <div class="rd-grid">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Receipt Settings</h2>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.paper_size.id_for_label }}">Paper Size</label>
+                {{ form.paper_size }}
+                {% if form.paper_size.errors %}<div class="text-danger small">{{ form.paper_size.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_logo }} <span class="small fw-semibold">Show Logo</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_business_name }} <span class="small fw-semibold">Show Business Name</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_address }} <span class="small fw-semibold">Show Address</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_phone }} <span class="small fw-semibold">Show Phone</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_tin_vat }} <span class="small fw-semibold">Show TIN / VAT</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_cashier }} <span class="small fw-semibold">Show Cashier</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_customer }} <span class="small fw-semibold">Show Customer</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_tax_lines }} <span class="small fw-semibold">Show Tax Lines</span></label></div>
+                <div class="col-md-6"><label class="d-flex gap-2 align-items-center">{{ form.show_payment_method }} <span class="small fw-semibold">Show Payment Method</span></label></div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.header_text.id_for_label }}">Header Text (optional)</label>
+                {{ form.header_text }}
+                {% if form.header_text.errors %}<div class="text-danger small">{{ form.header_text.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.footer_text.id_for_label }}">Footer Text</label>
+                {{ form.footer_text }}
+                {% if form.footer_text.errors %}<div class="text-danger small">{{ form.footer_text.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <button type="submit" class="btn-ma">Save Receipt Design</button>
+        </div>
+
+        <div>
+            <div class="rd-preview-wrap">
+                <div class="rd-paper paper-{{ form.paper_size.value|default:receipt.paper_size }}" id="rd-paper">
+                    <div class="rd-center" id="rd-logo" style="margin-bottom:6px;{% if not form.show_logo.value %}display:none;{% endif %}">
+                        <img src="{% static 'img/logo.jpg' %}" alt="" style="height:40px;">
+                    </div>
+
+                    <div class="rd-center rd-small" id="rd-header" style="{% if not form.header_text.value %}display:none;{% endif %}">{{ form.header_text.value|default_if_none:"" }}</div>
+
+                    <div class="rd-center" id="rd-business-name" style="font-weight:800;font-size:14px;{% if not form.show_business_name.value %}display:none;{% endif %}">
+                        {{ biz.business_name|default:"METRO AGRO HARDWARE" }}
+                    </div>
+                    <div class="rd-center rd-small" id="rd-address" style="{% if not form.show_address.value or not biz.address %}display:none;{% endif %}">{{ biz.address }}</div>
+                    <div class="rd-center rd-small" id="rd-phone" style="{% if not form.show_phone.value or not biz.phone %}display:none;{% endif %}">Tel: {{ biz.phone }}</div>
+                    <div class="rd-center rd-small" id="rd-tin" style="{% if not form.show_tin_vat.value or not biz.tin %}display:none;{% endif %}">TIN: {{ biz.tin }}</div>
+                    <div class="rd-center rd-small" id="rd-vat" style="{% if not form.show_tin_vat.value or not biz.vat_number %}display:none;{% endif %}">VAT: {{ biz.vat_number }}</div>
+
+                    <div class="rd-line"></div>
+                    <div class="rd-row rd-small"><span>Receipt No:</span><span>S20261225-00001</span></div>
+                    <div class="rd-row rd-small"><span>Date:</span><span>25/12/2026 14:32</span></div>
+                    <div class="rd-row rd-small" id="rd-cashier" {% if not form.show_cashier.value %}style="display:none;"{% endif %}><span>Cashier:</span><span>Staff</span></div>
+                    <div class="rd-row rd-small" id="rd-customer" {% if not form.show_customer.value %}style="display:none;"{% endif %}><span>Customer:</span><span>Walk-in</span></div>
+
+                    <div class="rd-line"></div>
+                    <div class="rd-row" style="font-weight:700;"><span>Item</span><span>Total</span></div>
+                    <div class="rd-row rd-small"><span>Maize Seed 10kg x2</span><span>27.60</span></div>
+                    <div class="rd-row rd-small"><span>Compound D 50kg x1</span><span>34.50</span></div>
+
+                    <div class="rd-line"></div>
+                    <div class="rd-row"><span>Subtotal</span><span>54.00</span></div>
+                    <div class="rd-row" id="rd-tax" {% if not form.show_tax_lines.value %}style="display:none;"{% endif %}><span>VAT (15%)</span><span>8.10</span></div>
+                    <div class="rd-row" style="font-weight:800;font-size:14px;"><span>TOTAL</span><span>62.10</span></div>
+                    <div id="rd-payment" {% if not form.show_payment_method.value %}style="display:none;"{% endif %}>
+                        <div class="rd-row rd-small"><span>Paid (Cash)</span><span>70.00</span></div>
+                        <div class="rd-row rd-small"><span>Change</span><span>7.90</span></div>
+                    </div>
+
+                    <div class="rd-line"></div>
+                    <div class="rd-center rd-small" id="rd-footer">{{ form.footer_text.value|default:"Thank you for shopping with us!" }}</div>
+                </div>
+            </div>
+            <div class="text-muted small mt-2 text-center">
+                This is a live preview. The printed receipt will look like this.
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const form = document.getElementById("receipt-form");
+    const paper = document.getElementById("rd-paper");
+    const setVisibility = (fieldName, elementId) => {
+        const field = form.elements[fieldName];
+        const element = document.getElementById(elementId);
+        if (field && element) element.style.display = field.checked ? "" : "none";
+    };
+    const visibilityFields = {
+        show_logo: ["rd-logo"],
+        show_business_name: ["rd-business-name"],
+        show_address: ["rd-address"],
+        show_phone: ["rd-phone"],
+        show_tin_vat: ["rd-tin", "rd-vat"],
+        show_cashier: ["rd-cashier"],
+        show_customer: ["rd-customer"],
+        show_tax_lines: ["rd-tax"],
+        show_payment_method: ["rd-payment"]
+    };
+    Object.keys(visibilityFields).forEach((fieldName) => {
+        const field = form.elements[fieldName];
+        if (!field) return;
+        field.addEventListener("change", () => {
+            visibilityFields[fieldName].forEach((elementId) => setVisibility(fieldName, elementId));
+        });
+    });
+    form.elements.header_text.addEventListener("input", (event) => {
+        const header = document.getElementById("rd-header");
+        header.textContent = event.target.value;
+        header.style.display = event.target.value ? "" : "none";
+    });
+    form.elements.footer_text.addEventListener("input", (event) => {
+        document.getElementById("rd-footer").textContent =
+            event.target.value || "Thank you for shopping with us!";
+    });
+    form.elements.paper_size.addEventListener("change", (event) => {
+        paper.classList.remove("paper-80mm", "paper-58mm", "paper-A4");
+        paper.classList.add(`paper-${event.target.value}`);
+    });
+})();
+</script>
+{% endblock %}

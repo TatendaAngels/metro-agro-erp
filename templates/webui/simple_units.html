@@ -1,0 +1,58 @@
+{% extends "base_app.html" %}
+
+{% block title %}Units — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Units of Measure{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="text-muted small">How you measure or pack your products (kg, bag, piece...)</div>
+    <a href="{% url 'webui:simple_unit_add' %}" class="btn-ma">+ Add Unit</a>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Unit</th>
+                    <th>Short Code</th>
+                    <th>Pack Info</th>
+                    <th>Active</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in units %}
+                <tr>
+                    <td class="fw-bold">{{ u.name }}</td>
+                    <td><span class="ma-badge ma-badge-slate">{{ u.code }}</span></td>
+                    <td>
+                        {% if u.base_unit %}
+                            1 {{ u.name }} = {{ u.conversion_factor|floatformat:"-3" }} {{ u.base_unit.code }}
+                        {% else %}
+                            <span class="text-muted small">Standard unit</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                            <span class="ma-badge ma-badge-green">Active</span>
+                        {% else %}
+                            <span class="ma-badge ma-badge-slate">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:right;">
+                        <a href="{% url 'webui:simple_unit_edit' pk=u.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-4">
+                        No units yet. Run <code>python manage.py setup_shop_defaults</code> or add one above.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

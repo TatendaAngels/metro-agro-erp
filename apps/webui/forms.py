@@ -3,7 +3,7 @@ import uuid
 from django import forms
 from django.forms import modelform_factory
 
-from apps.core.models import Warehouse
+from apps.core.models import UnitOfMeasure, Warehouse
 from apps.inventory.models import Product
 
 from .registry import UIModelConfig
@@ -265,5 +265,53 @@ class AddStockForm(forms.Form):
             self.add_error(
                 "expiry_date",
                 "An expiry date is required for this product.",
+            )
+        return cleaned
+
+
+class UnitForm(forms.ModelForm):
+    class Meta:
+        model = UnitOfMeasure
+        fields = ["name", "code", "base_unit", "conversion_factor", "is_active"]
+        labels = {
+            "name": "Unit Name",
+            "code": "Short Code",
+            "base_unit": "Is this a pack of another unit? (optional)",
+            "conversion_factor": "How many of the base unit are in 1 of this?",
+            "is_active": "Active",
+        }
+        help_texts = {
+            "name": "Example: Kilogram, Bag, Piece, Litre.",
+            "code": "Short label used on receipts. Example: kg, bag, pc, L.",
+            "base_unit": "Only pick if this is a pack. Example: a Box is 12 Pieces.",
+            "conversion_factor": "Usually 1. Example: Box = 12 Pieces → type 12.",
+        }
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "ma-input"}),
+            "code": forms.TextInput(attrs={"class": "ma-input"}),
+            "base_unit": forms.Select(attrs={"class": "ma-select"}),
+            "conversion_factor": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.000001", "min": "1"
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["base_unit"].queryset = UnitOfMeasure.objects.filter(is_active=True)
+        self.fields["base_unit"].required = False
+        self.fields["conversion_factor"].required = False
+        if not self.instance.pk:
+            self.fields["conversion_factor"].initial = 1
+
+    def clean(self):
+        cleaned = super().clean()
+        base = cleaned.get("base_unit")
+        factor = cleaned.get("conversion_factor") or 1
+        if not base:
+            cleaned["conversion_factor"] = 1
+        elif factor <= 1:
+            self.add_error(
+                "conversion_factor",
+                "If this is a pack, the factor must be greater than 1. Example: 12.",
             )
         return cleaned
