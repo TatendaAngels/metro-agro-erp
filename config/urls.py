@@ -8,7 +8,7 @@ from apps.pos.views import pwa_manifest, pwa_service_worker
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls", namespace="accounts")),
-    path("", RedirectView.as_view(url="/dashboard/", permanent=False)),
+    path("", RedirectView.as_view(url="/dashboard/today/", permanent=False)),
     path("dashboard/", include("apps.dashboard.urls", namespace="dashboard")),
     path("pos/", include("apps.pos.urls", namespace="pos")),
     path("manage/", include("apps.webui.urls", namespace="webui")),

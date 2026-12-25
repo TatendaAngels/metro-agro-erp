@@ -1,0 +1,89 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Today — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Today at a Glance{% endblock %}
+
+{% block content %}
+<div class="ma-kpi-grid">
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Today's Sales</div>
+        <div class="ma-kpi-value">{{ total_sales|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">{{ sales_count }} transaction{{ sales_count|pluralize }}</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Cash Received</div>
+        <div class="ma-kpi-value">{{ cash_total|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">Today</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Mobile Money / Card</div>
+        <div class="ma-kpi-value">{{ ecocash_total|add:card_total|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">EcoCash + Card</div>
+    </div>
+    <div class="ma-kpi">
+        <div class="ma-kpi-label">Credit Sold</div>
+        <div class="ma-kpi-value">{{ credit_total|money:business.default_currency }}</div>
+        <div class="ma-kpi-sub">On customer account</div>
+    </div>
+</div>
+
+<div class="ma-card mb-4">
+    <div class="ma-card-header">
+        <h2 class="ma-card-title">Quick Actions</h2>
+    </div>
+    <div class="row g-3">
+        <div class="col-md-3 col-6">
+            <a href="{% url 'pos:terminal' %}" class="btn-ma w-100 py-3">🛒 Sell (POS)</a>
+        </div>
+        <div class="col-md-3 col-6">
+            <a href="{% url 'webui:add_stock' %}" class="btn-ma-amber w-100 py-3">📦 Add Stock</a>
+        </div>
+        <div class="col-md-3 col-6">
+            <a href="{% url 'webui:simple_product_add' %}" class="btn-ma-ghost w-100 py-3">➕ Add Product</a>
+        </div>
+        <div class="col-md-3 col-6">
+            <a href="{% url 'webui:simple_customers' %}" class="btn-ma-ghost w-100 py-3">👥 Customers</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Low Stock Alerts</h2>
+            </div>
+            {% for p in low_stock %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <div class="fw-semibold">{{ p.name }}</div>
+                        <div class="text-muted small">Code: {{ p.sku }}</div>
+                    </div>
+                    <span class="ma-badge ma-badge-amber">{{ p.stock_on_hand|qty }} {{ p.unit.code }}</span>
+                </div>
+            {% empty %}
+                <div class="text-muted small py-2">Stock levels look good.</div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Out of Stock</h2>
+            </div>
+            {% for p in out_of_stock %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <div class="fw-semibold">{{ p.name }}</div>
+                        <div class="text-muted small">Code: {{ p.sku }}</div>
+                    </div>
+                    <span class="ma-badge ma-badge-red">0</span>
+                </div>
+            {% empty %}
+                <div class="text-muted small py-2">All products are in stock.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

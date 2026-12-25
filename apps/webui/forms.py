@@ -3,7 +3,9 @@ import uuid
 from django import forms
 from django.forms import modelform_factory
 
+from apps.accounting.models import Account, Expense
 from apps.core.models import UnitOfMeasure, Warehouse
+from apps.customers.models import Customer
 from apps.inventory.models import Product
 
 from .registry import UIModelConfig
@@ -366,3 +368,99 @@ class RemoveStockForm(forms.Form):
             self.fields["warehouse"].queryset = branch.warehouses.filter(is_active=True)
         else:
             self.fields["warehouse"].queryset = Warehouse.objects.filter(is_active=True)
+
+
+class SimpleCustomerForm(forms.ModelForm):
+    class Meta:
+        model = Customer
+        fields = [
+            "name", "customer_type", "phone", "email", "address",
+            "credit_limit", "branch", "is_active",
+        ]
+        labels = {
+            "name": "Customer Name",
+            "customer_type": "Customer Type",
+            "phone": "Phone Number",
+            "email": "Email (optional)",
+            "address": "Address (optional)",
+            "credit_limit": "Credit Limit (maximum they can owe you)",
+            "branch": "Branch",
+            "is_active": "Active",
+        }
+        help_texts = {
+            "name": "Full name or business name. Example: John Moyo / Moyo Farms.",
+            "phone": "Mobile number used for contact. Example: 0771234567",
+            "credit_limit": "Set 0 if they always pay cash. Example: 500 for $500 credit.",
+            "branch": "Shop where this customer is registered.",
+        }
+        widgets = {
+            "name": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "e.g. John Moyo"
+            }),
+            "customer_type": forms.Select(attrs={"class": "ma-select"}),
+            "phone": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "e.g. 0771234567"
+            }),
+            "email": forms.EmailInput(attrs={
+                "class": "ma-input", "placeholder": "Optional"
+            }),
+            "address": forms.Textarea(attrs={
+                "class": "ma-input", "rows": 2, "placeholder": "Optional"
+            }),
+            "credit_limit": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.01", "min": "0",
+                "placeholder": "0.00",
+            }),
+            "branch": forms.Select(attrs={"class": "ma-select"}),
+        }
+
+
+class SimpleExpenseForm(forms.ModelForm):
+    class Meta:
+        model = Expense
+        fields = [
+            "date", "description", "amount", "account",
+            "paid_from", "branch", "reference",
+        ]
+        labels = {
+            "date": "Date",
+            "description": "What was this expense for?",
+            "amount": "Amount",
+            "account": "Expense Type",
+            "paid_from": "Paid From (Cash / Bank)",
+            "branch": "Branch",
+            "reference": "Receipt / Reference (optional)",
+        }
+        help_texts = {
+            "description": "Example: Fuel for delivery, Rent, Electricity, Packaging.",
+            "amount": "How much you paid.",
+            "account": "What kind of cost is this?",
+            "paid_from": "Which account was used to pay?",
+        }
+        widgets = {
+            "date": forms.DateInput(attrs={"class": "ma-input", "type": "date"}),
+            "description": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "e.g. Fuel for delivery"
+            }),
+            "amount": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.01", "min": "0",
+                "placeholder": "0.00",
+            }),
+            "account": forms.Select(attrs={"class": "ma-select"}),
+            "paid_from": forms.Select(attrs={"class": "ma-select"}),
+            "branch": forms.Select(attrs={"class": "ma-select"}),
+            "reference": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "Optional"
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["account"].queryset = Account.objects.filter(
+            is_active=True,
+            account_type=Account.TYPE_EXPENSE,
+        ).order_by("name")
+        self.fields["paid_from"].queryset = Account.objects.filter(
+            is_active=True,
+            account_type=Account.TYPE_ASSET,
+        ).order_by("name")

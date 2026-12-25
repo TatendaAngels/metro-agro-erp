@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.core.models import Branch
 from apps.inventory.models import Product
 from apps.purchasing.models import SupplierInvoice
-from apps.sales.models import Sale
+from apps.sales.models import Sale, SalePayment
 
 
 @login_required
@@ -102,3 +102,59 @@ def dashboard_home(request):
         "today": today,
     }
     return render(request, "dashboard/home.html", context)
+
+
+@login_required
+def today_home(request):
+    today = timezone.localdate()
+    branch = getattr(request.user, "default_branch", None)
+    branch_id = branch.pk if branch else None
+
+    sales_today = Sale.objects.filter(
+        status__in=[Sale.STATUS_COMPLETED, Sale.STATUS_PARTIAL_REFUND],
+        created_at__date=today,
+    )
+    if branch_id:
+        sales_today = sales_today.filter(branch_id=branch_id)
+
+    total_sales = sales_today.aggregate(t=Sum("total"))["t"] or Decimal("0.00")
+    sales_count = sales_today.count()
+
+    payments_today = SalePayment.objects.filter(timestamp__date=today)
+    if branch_id:
+        payments_today = payments_today.filter(sale__branch_id=branch_id)
+
+    cash_total = payments_today.filter(
+        method=SalePayment.METHOD_CASH
+    ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+    ecocash_total = payments_today.filter(
+        method=SalePayment.METHOD_ECOCASH
+    ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+    card_total = payments_today.filter(
+        method=SalePayment.METHOD_CARD
+    ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+    credit_total = payments_today.filter(
+        method=SalePayment.METHOD_CREDIT
+    ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+
+    low_stock = Product.objects.filter(
+        status=Product.STATUS_ACTIVE,
+        stock_on_hand__gt=0,
+        stock_on_hand__lte=F("reorder_level"),
+    ).select_related("unit")[:5]
+    out_of_stock = Product.objects.filter(
+        status=Product.STATUS_ACTIVE,
+        stock_on_hand__lte=0,
+    ).select_related("unit")[:5]
+
+    return render(request, "dashboard/today.html", {
+        "today": today,
+        "total_sales": total_sales,
+        "sales_count": sales_count,
+        "cash_total": cash_total,
+        "ecocash_total": ecocash_total,
+        "card_total": card_total,
+        "credit_total": credit_total,
+        "low_stock": low_stock,
+        "out_of_stock": out_of_stock,
+    })

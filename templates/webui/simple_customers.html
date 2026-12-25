@@ -1,0 +1,64 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Customers — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Customers{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div class="text-muted small">{{ total }} customer{{ total|pluralize }}</div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="q" value="{{ q }}" class="ma-input" placeholder="Search by name or phone..." style="min-width: 240px;">
+            <button type="submit" class="btn-ma-ghost btn-ma-sm">Search</button>
+        </form>
+        <a href="{% url 'webui:simple_customer_add' %}" class="btn-ma">+ Add Customer</a>
+    </div>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Customer</th>
+                    <th>Type</th>
+                    <th>Phone</th>
+                    <th>Credit Limit</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in customers %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ c.name }}</div>
+                        {% if c.email %}<div class="text-muted small">{{ c.email }}</div>{% endif %}
+                    </td>
+                    <td>{{ c.get_customer_type_display }}</td>
+                    <td>{{ c.phone|default:"—" }}</td>
+                    <td>{{ c.credit_limit|money:business.default_currency }}</td>
+                    <td>
+                        {% if c.is_active %}
+                            <span class="ma-badge ma-badge-green">Active</span>
+                        {% else %}
+                            <span class="ma-badge ma-badge-slate">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:right;">
+                        <a href="{% url 'webui:simple_customer_edit' pk=c.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        No customers yet. Click <strong>+ Add Customer</strong> to add one.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

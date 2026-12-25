@@ -11,12 +11,18 @@ from django.db.models import F, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from apps.accounting.models import Expense
+from apps.accounting.services import (
+    MissingAccountMappingError,
+    UnbalancedEntryError,
+)
 from apps.core.models import (
     BusinessSettings,
     Category,
     ReceiptSettings,
     UnitOfMeasure,
 )
+from apps.customers.models import Customer
 from apps.inventory.models import Product, StockMovement
 from apps.inventory.services import (
     InsufficientStockError,
@@ -28,6 +34,8 @@ from apps.purchasing.services import receive_grn
 from .forms import (
     AddStockForm,
     RemoveStockForm,
+    SimpleCustomerForm,
+    SimpleExpenseForm,
     SimpleProductForm,
     UnitForm,
     build_model_form,
@@ -619,3 +627,99 @@ def export_excel_view(request):
         'attachment; filename="metro_agro_erp_export.xlsx"'
     )
     return response
+
+
+@login_required
+def simple_customers(request):
+    q = (request.GET.get("q") or "").strip()
+    queryset = Customer.objects.all().order_by("name")
+    if q:
+        queryset = queryset.filter(Q(name__icontains=q) | Q(phone__icontains=q))
+    return render(request, "webui/simple_customers.html", {
+        "customers": queryset[:200],
+        "q": q,
+        "total": queryset.count(),
+    })
+
+
+@login_required
+def simple_customer_create(request):
+    initial = {}
+    branch = getattr(request.user, "default_branch", None)
+    if branch:
+        initial["branch"] = branch.pk
+    form = SimpleCustomerForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        customer = form.save()
+        messages.success(request, f"Customer '{customer.name}' saved.")
+        return redirect("webui:simple_customers")
+    return render(request, "webui/simple_customer_form.html", {
+        "form": form,
+        "is_edit": False,
+    })
+
+
+@login_required
+def simple_customer_edit(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    form = SimpleCustomerForm(request.POST or None, instance=customer)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Customer updated.")
+        return redirect("webui:simple_customers")
+    return render(request, "webui/simple_customer_form.html", {
+        "form": form,
+        "customer": customer,
+        "is_edit": True,
+    })
+
+
+@login_required
+def simple_expenses(request):
+    expenses = Expense.objects.select_related(
+        "account", "paid_from", "branch"
+    ).order_by("-date")[:200]
+    return render(request, "webui/simple_expenses.html", {
+        "expenses": expenses,
+    })
+
+
+@login_required
+def simple_expense_create(request):
+    initial = {}
+    branch = getattr(request.user, "default_branch", None)
+    if branch:
+        initial["branch"] = branch.pk
+    form = SimpleExpenseForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        expense = form.save(commit=False)
+        expense.recorded_by = request.user
+        expense.save()
+
+        from apps.accounting.services import post_expense
+
+        try:
+            journal_entry = post_expense(
+                expense,
+                BusinessSettings.get_solo(),
+                user=request.user,
+            )
+        except MissingAccountMappingError as exc:
+            messages.warning(
+                request,
+                f"Expense saved, but not posted to the accounting ledger: {exc}",
+            )
+        except (UnbalancedEntryError, ValueError) as exc:
+            messages.error(
+                request,
+                f"Expense saved, but its accounting entry could not be posted: {exc}",
+            )
+        else:
+            expense.journal_entry = journal_entry
+            expense.save(update_fields=["journal_entry"])
+            messages.success(request, "Expense saved and posted to the accounting ledger.")
+        return redirect("webui:simple_expenses")
+    return render(request, "webui/simple_expense_form.html", {
+        "form": form,
+        "is_edit": False,
+    })

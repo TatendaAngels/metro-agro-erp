@@ -1,0 +1,61 @@
+{% extends "base_app.html" %}
+
+{% block title %}Add Expense — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Add Expense{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_expenses' %}" class="btn-ma-ghost btn-ma-sm">← Back to Expenses</a>
+</div>
+
+<div class="ma-card" style="max-width: 760px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.date.id_for_label }}">Date</label>
+                {{ form.date }}
+                {% if form.date.errors %}<div class="text-danger small">{{ form.date.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.amount.id_for_label }}">Amount</label>
+                {{ form.amount }}
+                {% if form.amount.errors %}<div class="text-danger small">{{ form.amount.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-12">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.description.id_for_label }}">What was this expense for?</label>
+                {{ form.description }}
+                {% if form.description.errors %}<div class="text-danger small">{{ form.description.errors|striptags }}</div>{% endif %}
+                <div class="text-muted small mt-1">Example: Fuel for delivery, Rent, Electricity</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.account.id_for_label }}">Expense Type</label>
+                {{ form.account }}
+                {% if form.account.errors %}<div class="text-danger small">{{ form.account.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.paid_from.id_for_label }}">Paid From (Cash / Bank)</label>
+                {{ form.paid_from }}
+                {% if form.paid_from.errors %}<div class="text-danger small">{{ form.paid_from.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.branch.id_for_label }}">Branch</label>
+                {{ form.branch }}
+                {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.reference.id_for_label }}">Receipt / Reference (optional)</label>
+                {{ form.reference }}
+                {% if form.reference.errors %}<div class="text-danger small">{{ form.reference.errors|striptags }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save Expense</button>
+            <a href="{% url 'webui:simple_expenses' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
