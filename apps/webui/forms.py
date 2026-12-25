@@ -315,3 +315,54 @@ class UnitForm(forms.ModelForm):
                 "If this is a pack, the factor must be greater than 1. Example: 12.",
             )
         return cleaned
+
+
+class RemoveStockForm(forms.Form):
+    REASON_CHOICES = [
+        ("damage", "Damaged"),
+        ("expiry", "Expired"),
+        ("correction", "Stock Correction"),
+        ("other", "Other"),
+    ]
+
+    product = forms.ModelChoiceField(
+        label="Which product are you removing?",
+        queryset=Product.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    warehouse = forms.ModelChoiceField(
+        label="Where is the stock kept?",
+        queryset=Warehouse.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    quantity = forms.DecimalField(
+        label="Quantity to remove",
+        min_value=0.001,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={
+            "class": "ma-input", "step": "any", "placeholder": "e.g. 2"
+        }),
+    )
+    reason_type = forms.ChoiceField(
+        label="Why are you removing this stock?",
+        choices=REASON_CHOICES,
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    note = forms.CharField(
+        label="Extra note (optional)",
+        required=False,
+        widget=forms.TextInput(attrs={
+            "class": "ma-input", "placeholder": "Optional details"
+        }),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        branch = getattr(user, "default_branch", None) if user else None
+        self.fields["product"].queryset = Product.objects.filter(
+            status=Product.STATUS_ACTIVE
+        ).order_by("name")
+        if branch:
+            self.fields["warehouse"].queryset = branch.warehouses.filter(is_active=True)
+        else:
+            self.fields["warehouse"].queryset = Warehouse.objects.filter(is_active=True)

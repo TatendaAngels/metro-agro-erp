@@ -3,16 +3,26 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.core.models import BusinessSettings, ReceiptSettings, UnitOfMeasure
 from apps.inventory.models import Product, StockMovement
-from apps.inventory.services import receive_stock
+from apps.inventory.services import (
+    InsufficientStockError,
+    issue_stock,
+    receive_stock,
+)
 from apps.purchasing.services import receive_grn
 
-from .forms import AddStockForm, SimpleProductForm, UnitForm, build_model_form
+from .forms import (
+    AddStockForm,
+    RemoveStockForm,
+    SimpleProductForm,
+    UnitForm,
+    build_model_form,
+)
 from .forms_settings import BusinessSettings2026Form, ReceiptSettingsForm
 from .registry import MODEL_MAP
 
@@ -373,3 +383,65 @@ def receipt_designer(request):
         "receipt": receipt_settings,
         "biz": BusinessSettings.get_solo(),
     })
+
+
+@login_required
+def stock_hub(request):
+    """Simple stock management screen."""
+    low_stock = Product.objects.filter(
+        status=Product.STATUS_ACTIVE,
+        stock_on_hand__gt=0,
+        stock_on_hand__lte=F("reorder_level"),
+    ).select_related("unit")
+    out_of_stock = Product.objects.filter(
+        status=Product.STATUS_ACTIVE,
+        stock_on_hand__lte=0,
+    ).select_related("unit")
+    recent_movements = StockMovement.objects.select_related(
+        "product", "product__unit", "branch", "warehouse"
+    )[:15]
+
+    return render(request, "webui/stock_hub.html", {
+        "low_stock": low_stock,
+        "out_of_stock": out_of_stock,
+        "recent_movements": recent_movements,
+    })
+
+
+@login_required
+def remove_stock(request):
+    form = RemoveStockForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        reason_label = dict(RemoveStockForm.REASON_CHOICES)[data["reason_type"]]
+        note = data["note"].strip()
+        reason = f"{reason_label}: {note}" if note else reason_label
+        movement_type = {
+            "damage": StockMovement.TYPE_DAMAGE,
+            "expiry": StockMovement.TYPE_EXPIRY,
+            "correction": StockMovement.TYPE_ADJUSTMENT,
+            "other": StockMovement.TYPE_ADJUSTMENT,
+        }[data["reason_type"]]
+
+        try:
+            issue_stock(
+                product=data["product"],
+                branch=data["warehouse"].branch,
+                warehouse=data["warehouse"],
+                quantity=data["quantity"],
+                movement_type=movement_type,
+                reference_type="ManualRemoveStock",
+                reason=reason,
+                user=request.user,
+            )
+        except (InsufficientStockError, ValueError) as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Removed {data['quantity']} {data['product'].unit.code} of "
+                f"{data['product'].name} ({reason_label}).",
+            )
+            return redirect("webui:stock_hub")
+
+    return render(request, "webui/remove_stock.html", {"form": form})

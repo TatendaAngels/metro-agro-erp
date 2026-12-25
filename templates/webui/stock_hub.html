@@ -1,0 +1,87 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Stock Management — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Stock Management{% endblock %}
+
+{% block content %}
+<div class="d-flex gap-2 mb-4 flex-wrap">
+    <a href="{% url 'webui:add_stock' %}" class="btn-ma">+ Add Stock (Received)</a>
+    <a href="{% url 'webui:remove_stock' %}" class="btn-ma-amber">− Remove / Damage Stock</a>
+    <a href="{% url 'webui:list' slug='stock-movements' %}" class="btn-ma-ghost">Full Stock History</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Low Stock Warnings</h2>
+            </div>
+            {% for p in low_stock %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <div class="fw-bold">{{ p.name }}</div>
+                        <div class="text-muted small">Code: {{ p.sku }}</div>
+                    </div>
+                    <span class="ma-badge ma-badge-amber">{{ p.stock_on_hand|qty }} {{ p.unit.code }} left</span>
+                </div>
+            {% empty %}
+                <div class="text-muted small py-2">No low stock warnings.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="ma-card">
+            <div class="ma-card-header">
+                <h2 class="ma-card-title">Out of Stock</h2>
+            </div>
+            {% for p in out_of_stock %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <div class="fw-bold">{{ p.name }}</div>
+                        <div class="text-muted small">Code: {{ p.sku }}</div>
+                    </div>
+                    <span class="ma-badge ma-badge-red">0 {{ p.unit.code }}</span>
+                </div>
+            {% empty %}
+                <div class="text-muted small py-2">All products are in stock.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="ma-card mt-4 p-0" style="overflow:hidden;">
+    <div class="ma-card-header p-3 mb-0">
+        <h2 class="ma-card-title">Recent Stock Movements</h2>
+    </div>
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th>Qty</th>
+                    <th>Location</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in recent_movements %}
+                <tr>
+                    <td class="text-muted small">{{ m.created_at|date:"d M H:i" }}</td>
+                    <td class="fw-semibold">{{ m.product.name }}</td>
+                    <td><span class="ma-badge ma-badge-slate">{{ m.get_movement_type_display }}</span></td>
+                    <td class="fw-bold">{{ m.quantity|qty }}</td>
+                    <td>{{ m.warehouse.name }}</td>
+                    <td class="text-muted small">{{ m.reason|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No stock movements yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

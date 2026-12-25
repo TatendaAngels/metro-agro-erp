@@ -10,4 +10,5 @@ urlpatterns = [
     path("api/checkout/", views.pos_checkout, name="checkout"),
     path("api/sync/", views.pos_sync, name="sync"),
     path("api/hold/", views.pos_hold_sale, name="hold"),
+    path("receipt/<int:sale_id>/", views.pos_receipt, name="receipt"),
 ]

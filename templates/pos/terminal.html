@@ -91,6 +91,18 @@
         <div id="pos-message" class="mt-3"></div>
     </div>
 </div>
+<!-- Receipt Modal -->
+<div id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.6);z-index:1000;align-items:center;justify-content:center;">
+    <div class="ma-card" style="max-width:440px;width:92%;text-align:center;">
+        <h3 id="receipt-modal-title" style="margin-top:0;color:#123222;">Sale Completed</h3>
+        <p id="receipt-modal-summary" class="text-muted small mb-3"></p>
+        <div class="d-flex flex-col gap-2" style="flex-direction:column;gap:10px;">
+            <button type="button" class="btn-ma w-100 py-2" id="btn-print-receipt">Print Receipt (Thermal / Printer)</button>
+            <button type="button" class="btn-ma-amber w-100 py-2" id="btn-pdf-receipt">Save as PDF / Print Preview</button>
+            <button type="button" class="btn-ma-ghost w-100 py-2" id="btn-skip-receipt">No Receipt / Continue</button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -253,7 +265,6 @@ function updateQty(idx, val) {
 }
 function removeItem(idx) { cart.splice(idx, 1); renderCart(); }
 function clearCart() { if (confirm("Clear current cart?")) { cart = []; renderCart(); } }
-
 async function checkout() {
     if (!cart.length) { showMsg("Cart is empty.", "danger"); return; }
     const amount = parseFloat(document.getElementById("pos-amount").value || "0");
@@ -279,11 +290,11 @@ async function checkout() {
         });
         const data = await res.json();
         if (data.ok) {
-            showMsg(`Sale ${data.sale_number} completed. Change: ${money(data.change_due)}`, "success");
             cart = []; renderCart();
             document.getElementById("pos-amount").value = "";
             await cacheCatalogFromServer();
             renderProductGrid(cachedProducts);
+            showReceiptModal(data.sale_id, data.sale_number, data.change_due);
         } else {
             showMsg(data.error || "Checkout failed.", "danger");
         }
@@ -377,6 +388,39 @@ async function init() {
     await refreshPendingCount();
     if (navigator.onLine) syncNow();
 }
+let lastSaleId = null;
+
+function showReceiptModal(saleId, saleNumber, changeDue) {
+    lastSaleId = saleId;
+    document.getElementById("receipt-modal-summary").textContent =
+        `Receipt ${saleNumber} · Change: ${money(changeDue)}`;
+    document.getElementById("receipt-modal").style.display = "flex";
+}
+
+function openReceipt(autoprint) {
+    if (!lastSaleId) return;
+    const receiptUrl = "{% url 'pos:receipt' sale_id=999999 %}".replace(
+        "999999",
+        encodeURIComponent(lastSaleId)
+    );
+    window.open(
+        receiptUrl + (autoprint ? "?autoprint=1" : ""),
+        "_blank",
+        "noopener"
+    );
+    document.getElementById("receipt-modal").style.display = "none";
+}
+
+document.getElementById("btn-print-receipt").addEventListener("click", () => {
+    openReceipt(true);
+});
+document.getElementById("btn-pdf-receipt").addEventListener("click", () => {
+    openReceipt(false);
+});
+document.getElementById("btn-skip-receipt").addEventListener("click", () => {
+    document.getElementById("receipt-modal").style.display = "none";
+});
+
 init();
 </script>
 {% endblock %}

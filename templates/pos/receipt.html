@@ -1,0 +1,182 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt {{ sale.sale_number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0; padding: 0;
+            font-family: 'Courier New', Courier, monospace;
+            color: #000;
+            background: #e2e8f0;
+        }
+        .receipt-toolbar {
+            background: #0f2318;
+            color: #fff;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-family: Inter, -apple-system, Segoe UI, sans-serif;
+        }
+        .receipt-toolbar button {
+            background: #10b981; color: #fff; border: none;
+            padding: 9px 16px; border-radius: 8px; font-weight: 700;
+            cursor: pointer; font-size: 13px;
+        }
+        .receipt-toolbar button.secondary { background: #334155; }
+        .receipt-toolbar button.ghost { background: transparent; border: 1px solid rgba(255,255,255,0.3); }
+        .receipt-stage {
+            display: flex; justify-content: center; padding: 24px 12px;
+        }
+        .paper {
+            background: #fff;
+            padding: 14px 12px;
+            box-shadow: 0 10px 30px rgba(15,23,42,.18);
+            border-radius: 4px;
+            line-height: 1.4;
+            font-size: 12px;
+        }
+        .paper.paper-80mm { width: 302px; }
+        .paper.paper-58mm { width: 219px; font-size: 11px; }
+        .paper.paper-A4 { width: 210mm; padding: 18mm 15mm; font-size: 13px; }
+        .center { text-align: center; }
+        .line { border-top: 1px dashed #000; margin: 8px 0; }
+        .row { display: flex; justify-content: space-between; gap: 8px; }
+        .small { font-size: 11px; }
+        .bold { font-weight: 700; }
+        .grand { font-weight: 800; font-size: 14px; }
+        .logo { height: 42px; margin-bottom: 4px; }
+        .items-head { font-weight: 700; }
+        .items-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+        .items-row .name { flex: 1; }
+        .items-row .qty { width: 36px; text-align: center; }
+        .items-row .amt { width: 70px; text-align: right; }
+        .provisional {
+            margin-top: 10px;
+            padding: 6px 8px;
+            border: 1px solid #b45309;
+            background: #fffbeb;
+            color: #78350f;
+            font-size: 10.5px;
+            text-align: center;
+            font-weight: 700;
+        }
+        @media print {
+            body { background: #fff; }
+            .receipt-toolbar { display: none !important; }
+            .receipt-stage { padding: 0; }
+            .paper {
+                box-shadow: none;
+                border-radius: 0;
+                padding: 0;
+            }
+            .paper.paper-80mm { width: 80mm; }
+            .paper.paper-58mm { width: 58mm; }
+            .paper.paper-A4 { width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="receipt-toolbar">
+    <div>
+        <strong>Receipt {{ sale.sale_number }}</strong>
+        <span style="opacity:.7;font-size:12px;"> · {{ receipt.get_paper_size_display }}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="window.print()">Print Receipt</button>
+        <button class="secondary" onclick="window.print()">Save as PDF</button>
+        <button class="ghost" onclick="window.close()">Close</button>
+    </div>
+</div>
+
+<div class="receipt-stage">
+    <div class="paper paper-{{ receipt.paper_size }}">
+        {% if receipt.show_logo %}
+            <div class="center">
+                <img src="{% static 'img/logo.jpg' %}" alt="" class="logo">
+            </div>
+        {% endif %}
+
+        {% if receipt.header_text %}
+            <div class="center small">{{ receipt.header_text }}</div>
+        {% endif %}
+        {% if receipt.show_business_name %}
+            <div class="center bold" style="font-size:14px;">
+                {{ biz.business_name|default:"METRO AGRO HARDWARE" }}
+            </div>
+        {% endif %}
+        {% if receipt.show_address and biz.address %}
+            <div class="center small">{{ biz.address }}</div>
+        {% endif %}
+        {% if receipt.show_phone and biz.phone %}
+            <div class="center small">Tel: {{ biz.phone }}</div>
+        {% endif %}
+        {% if receipt.show_tin_vat %}
+            {% if biz.tin %}<div class="center small">TIN: {{ biz.tin }}</div>{% endif %}
+            {% if biz.vat_number %}<div class="center small">VAT: {{ biz.vat_number }}</div>{% endif %}
+        {% endif %}
+
+        <div class="line"></div>
+        <div class="row small"><span>Receipt No:</span><span>{{ sale.sale_number }}</span></div>
+        <div class="row small"><span>Date:</span><span>{{ sale.created_at|date:"d/m/Y H:i" }}</span></div>
+        {% if receipt.show_cashier %}
+            <div class="row small"><span>Cashier:</span><span>{{ sale.cashier.full_name|default:sale.cashier.email|default:"—" }}</span></div>
+        {% endif %}
+        {% if receipt.show_customer %}
+            <div class="row small"><span>Customer:</span><span>{{ sale.customer.name|default:"Walk-in" }}</span></div>
+        {% endif %}
+
+        <div class="line"></div>
+        <div class="items-head small">Items</div>
+        <div class="items-row small bold">
+            <span class="name">Item</span>
+            <span class="qty">Qty</span>
+            <span class="amt">Total</span>
+        </div>
+        {% for line in sale.lines.all %}
+            <div class="items-row small">
+                <span class="name">{{ line.description|default:line.product.name }}</span>
+                <span class="qty">{{ line.quantity|floatformat:"-3" }}</span>
+                <span class="amt">{{ line.line_total|floatformat:2 }}</span>
+            </div>
+        {% endfor %}
+
+        <div class="line"></div>
+        <div class="row"><span>Subtotal</span><span>{{ sale.subtotal|floatformat:2 }}</span></div>
+        {% if receipt.show_tax_lines %}
+            <div class="row"><span>Tax (VAT)</span><span>{{ sale.tax_total|floatformat:2 }}</span></div>
+        {% endif %}
+        <div class="row grand"><span>TOTAL</span><span>{{ sale.currency }} {{ sale.total|floatformat:2 }}</span></div>
+
+        {% if receipt.show_payment_method %}
+            {% for payment in sale.payments.all %}
+                <div class="row small"><span>Paid ({{ payment.get_method_display }})</span><span>{{ payment.amount|floatformat:2 }}</span></div>
+            {% endfor %}
+            {% if sale.change_due > 0 %}
+                <div class="row small"><span>Change</span><span>{{ sale.change_due|floatformat:2 }}</span></div>
+            {% endif %}
+        {% endif %}
+
+        <div class="line"></div>
+        <div class="center small">{{ receipt.footer_text|default:"Thank you for shopping with us!" }}</div>
+
+        {% if is_provisional %}
+            <div class="provisional">
+                PROVISIONAL OFFLINE RECEIPT — NOT A ZIMRA FISCAL TAX INVOICE
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    if (new URLSearchParams(window.location.search).get("autoprint") === "1") {
+        window.onload = () => window.print();
+    }
+</script>
+</body>
+</html>

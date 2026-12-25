@@ -6,13 +6,14 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
+from apps.core.models import BusinessSettings, ReceiptSettings
 from apps.customers.models import Customer
 from apps.inventory.models import Product
 from apps.inventory.services import InsufficientStockError
-from apps.sales.models import HeldSale, SalePayment
+from apps.sales.models import HeldSale, Sale, SalePayment
 from apps.sales.services import create_sale
 from apps.sync.services import sync_offline_sales
 
@@ -255,3 +256,22 @@ def pwa_service_worker(request):
     response = HttpResponse(path.read_text(encoding="utf-8"), content_type="application/javascript")
     response["Service-Worker-Allowed"] = "/"
     return response
+
+
+@login_required
+def pos_receipt(request, sale_id):
+    sale = get_object_or_404(
+        Sale.objects.select_related("branch", "cashier", "customer").prefetch_related(
+            "lines", "payments"
+        ),
+        pk=sale_id,
+    )
+    biz = BusinessSettings.get_solo()
+    receipt = ReceiptSettings.get_solo()
+    is_provisional = sale.is_offline_origin and sale.fiscal_status not in ("fiscalised",)
+    return render(request, "pos/receipt.html", {
+        "sale": sale,
+        "biz": biz,
+        "receipt": receipt,
+        "is_provisional": is_provisional,
+    })

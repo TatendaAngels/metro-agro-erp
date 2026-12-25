@@ -41,6 +41,9 @@
                             {% if cfg.form_fields %}
                                 <a href="{% url 'webui:edit' slug=cfg.slug pk=row.obj.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
                             {% endif %}
+                            {% if cfg.slug == "sales" %}
+                                <a href="{% url 'pos:receipt' sale_id=row.obj.pk %}" class="btn-ma btn-ma-sm" target="_blank" rel="noopener">Receipt</a>
+                            {% endif %}
                             {% if cfg.slug == "goods-received" and not row.obj.stock_applied %}
                                 <a href="{% url 'webui:grn_receive' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Apply Stock</a>
                             {% endif %}
