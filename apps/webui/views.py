@@ -14,6 +14,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.accounting.models import Expense
 from apps.accounting.services import (
@@ -741,7 +742,7 @@ def simple_expense_create(request):
         from apps.accounting.services import post_expense
 
         try:
-            journal_entry = post_expense(
+            journal_entry, posting_error = post_expense(
                 expense,
                 BusinessSettings.get_solo(),
                 user=request.user,
@@ -757,9 +758,15 @@ def simple_expense_create(request):
                 f"Expense saved, but its accounting entry could not be posted: {exc}",
             )
         else:
-            expense.journal_entry = journal_entry
-            expense.save(update_fields=["journal_entry"])
-            messages.success(request, "Expense saved and posted to the accounting ledger.")
+            if journal_entry:
+                expense.journal_entry = journal_entry
+                expense.save(update_fields=["journal_entry"])
+                messages.success(request, "Expense saved and posted to the accounting ledger.")
+            else:
+                messages.error(
+                    request,
+                    f"Expense saved, but its accounting entry could not be posted: {posting_error}",
+                )
         return redirect("webui:simple_expenses")
     return render(request, "webui/simple_expense_form.html", {
         "form": form,
@@ -1995,3 +2002,49 @@ def cash_shift_print(request, pk):
         "biz": biz,
         "receipt": receipt,
     })
+
+
+@login_required
+@require_POST
+def post_sale_to_ledger(request, pk):
+    sale = get_object_or_404(Sale, pk=pk)
+    from apps.accounting.services import post_sale_journal
+
+    entry, error = post_sale_journal(
+        sale,
+        BusinessSettings.get_solo(),
+        user=request.user,
+    )
+    if entry:
+        messages.success(
+            request,
+            f"Sale {sale.sale_number} posted to ledger ({entry.entry_number}).",
+        )
+    elif error == "already_posted":
+        messages.info(request, f"Sale {sale.sale_number} is already posted.")
+    else:
+        messages.error(request, f"Could not post sale: {error}")
+    return redirect("webui:list", slug="sales")
+
+
+@login_required
+@require_POST
+def post_grn_to_ledger(request, pk):
+    grn = get_object_or_404(GoodsReceivedNote, pk=pk)
+    from apps.accounting.services import post_grn_journal
+
+    entry, error = post_grn_journal(
+        grn,
+        BusinessSettings.get_solo(),
+        user=request.user,
+    )
+    if entry:
+        messages.success(
+            request,
+            f"GRN {grn.grn_number} posted to ledger ({entry.entry_number}).",
+        )
+    elif error == "already_posted":
+        messages.info(request, f"GRN {grn.grn_number} is already posted.")
+    else:
+        messages.error(request, f"Could not post GRN: {error}")
+    return redirect("webui:simple_grns")

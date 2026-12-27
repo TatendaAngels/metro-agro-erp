@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib import messages
 from .models import Account, Expense, JournalEntry, JournalLine
 from .services import post_expense
 
@@ -48,8 +49,11 @@ class ExpenseAdmin(admin.ModelAdmin):
         count = 0
         for exp in queryset:
             if exp.journal_entry_id is None:
-                je = post_expense(exp, settings_obj, user=request.user)
-                exp.journal_entry = je
-                exp.save(update_fields=["journal_entry"])
-                count += 1
+                je, error = post_expense(exp, settings_obj, user=request.user)
+                if je:
+                    exp.journal_entry = je
+                    exp.save(update_fields=["journal_entry"])
+                    count += 1
+                elif error:
+                    self.message_user(request, error, level=messages.ERROR)
         self.message_user(request, f"Posted {count} expense(s) to ledger.")

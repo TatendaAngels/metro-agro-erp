@@ -8,6 +8,7 @@ Guarantees:
 - Return processing with optional restock.
 """
 from decimal import Decimal, ROUND_HALF_UP
+import logging
 
 from django.db import transaction
 from django.db.models import Max
@@ -24,6 +25,8 @@ from .models import (
     SaleReturn,
     SaleReturnLine,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _money(value: Decimal) -> Decimal:
@@ -196,6 +199,21 @@ def create_sale(
     sale.change_due = _money(change)
     sale.save()
 
+    from apps.core.models import BusinessSettings
+    from apps.accounting.services import post_sale_journal
+
+    entry, error = post_sale_journal(
+        sale,
+        BusinessSettings.get_solo(),
+        user=cashier,
+    )
+    if error and error != "already_posted":
+        logger.warning(
+            "Could not post sale %s to the accounting ledger: %s",
+            sale.sale_number,
+            error,
+        )
+
     return sale
 
 
@@ -286,6 +304,21 @@ def process_sale_return(
         Sale.STATUS_REFUNDED if returned_all else Sale.STATUS_PARTIAL_REFUND
     )
     original_sale.save(update_fields=["status"])
+
+    from apps.core.models import BusinessSettings
+    from apps.accounting.services import post_sale_return_journal
+
+    entry, error = post_sale_return_journal(
+        sale_return,
+        BusinessSettings.get_solo(),
+        user=user,
+    )
+    if error and error != "already_posted":
+        logger.warning(
+            "Could not post sale return %s to the accounting ledger: %s",
+            sale_return.return_number,
+            error,
+        )
 
     return sale_return
 

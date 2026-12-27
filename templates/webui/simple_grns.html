@@ -37,6 +37,10 @@
                         {% endif %}
                     </td>
                     <td style="text-align:right;">
+                        <form method="post" action="{% url 'webui:post_grn_to_ledger' pk=g.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-ma-ghost btn-ma-sm">Post to Ledger</button>
+                        </form>
                         <a href="{% url 'webui:grn_print' pk=g.pk %}" target="_blank" class="btn-ma btn-ma-sm">Print Receipt</a>
                     </td>
                 </tr>

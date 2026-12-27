@@ -7,6 +7,7 @@ Enforces:
 - Purchase returns reverse stock via inventory services.
 """
 from decimal import Decimal
+import logging
 
 from django.db import transaction
 from django.utils import timezone
@@ -26,6 +27,9 @@ from .models import (
 
 class ReceivingError(Exception):
     pass
+
+
+logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
@@ -79,6 +83,21 @@ def receive_grn(grn: GoodsReceivedNote, user=None) -> GoodsReceivedNote:
 
     grn.stock_applied = True
     grn.save(update_fields=["stock_applied"])
+
+    from apps.core.models import BusinessSettings
+    from apps.accounting.services import post_grn_journal
+
+    entry, error = post_grn_journal(
+        grn,
+        BusinessSettings.get_solo(),
+        user=user or grn.received_by,
+    )
+    if error and error != "already_posted":
+        logger.warning(
+            "Could not post GRN %s to the accounting ledger: %s",
+            grn.grn_number,
+            error,
+        )
     return grn
 
 
@@ -136,6 +155,21 @@ def record_supplier_payment(
 
     if total_allocated > amount:
         raise ValueError("Allocated total exceeds payment amount.")
+
+    from apps.core.models import BusinessSettings
+    from apps.accounting.services import post_supplier_payment_journal
+
+    entry, error = post_supplier_payment_journal(
+        payment,
+        BusinessSettings.get_solo(),
+        user=user,
+    )
+    if error and error != "already_posted":
+        logger.warning(
+            "Could not post supplier payment %s to the accounting ledger: %s",
+            payment.pk,
+            error,
+        )
 
     return payment
 
