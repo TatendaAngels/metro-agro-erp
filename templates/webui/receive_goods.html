@@ -23,6 +23,12 @@
                 <div class="text-muted small mt-1">Who brought the goods.</div>
             </div>
             <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.purchase_order.id_for_label }}">Linked Purchase Order (optional)</label>
+                {{ form.purchase_order }}
+                {% if form.purchase_order.errors %}<div class="text-danger small">{{ form.purchase_order.errors|striptags }}</div>{% endif %}
+                <div class="text-muted small mt-1">Pick a PO to update received quantities.</div>
+            </div>
+            <div class="col-md-4">
                 <label class="form-label small text-muted fw-semibold" for="{{ form.branch.id_for_label }}">Branch</label>
                 {{ form.branch }}
                 {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|striptags }}</div>{% endif %}

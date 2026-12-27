@@ -1,10 +1,17 @@
 from django.contrib import admin
+
 from .models import (
-    GoodsReceivedNote, GoodsReceivedNoteLine,
-    PurchaseOrder, PurchaseOrderLine,
-    PurchaseReturn, PurchaseReturnLine,
-    Supplier, SupplierInvoice,
-    SupplierPayment, SupplierPaymentAllocation,
+    GoodsReceivedNote,
+    GoodsReceivedNoteLine,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseReturn,
+    PurchaseReturnLine,
+    Supplier,
+    SupplierInvoice,
+    SupplierInvoiceLine,
+    SupplierPayment,
+    SupplierPaymentAllocation,
 )
 from .services import receive_grn
 
@@ -51,11 +58,17 @@ class SupplierAdmin(admin.ModelAdmin):
     search_fields = ("name", "phone", "email", "tax_number")
 
 
+class SupplierInvoiceLineInline(admin.TabularInline):
+    model = SupplierInvoiceLine
+    extra = 0
+
+
 @admin.register(SupplierInvoice)
 class SupplierInvoiceAdmin(admin.ModelAdmin):
     list_display = ("invoice_number", "supplier", "invoice_date", "total", "paid_amount", "status")
     list_filter = ("status", "supplier")
     search_fields = ("invoice_number", "supplier__name")
+    inlines = [SupplierInvoiceLineInline]
 
 
 class SupplierPaymentAllocationInline(admin.TabularInline):

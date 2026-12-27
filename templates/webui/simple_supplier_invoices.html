@@ -25,6 +25,7 @@
                     <th>Paid</th>
                     <th>Balance</th>
                     <th>Status</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -37,9 +38,12 @@
                     <td>{{ invoice.paid_amount|money:business.default_currency }}</td>
                     <td class="fw-bold">{{ invoice.balance|money:business.default_currency }}</td>
                     <td><span class="ma-badge ma-badge-slate">{{ invoice.get_status_display }}</span></td>
+                    <td class="text-end">
+                        <a href="{% url 'webui:supplier_invoice_print' pk=invoice.pk %}" target="_blank" rel="noopener" class="btn-ma btn-ma-sm">Print Invoice</a>
+                    </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="7" class="text-center text-muted py-4">No supplier invoices yet.</td></tr>
+                <tr><td colspan="8" class="text-center text-muted py-4">No supplier invoices yet.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

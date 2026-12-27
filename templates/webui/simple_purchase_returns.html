@@ -12,7 +12,7 @@
     <div class="ma-table-wrap">
         <table class="ma-table">
             <thead>
-                <tr><th>Return #</th><th>Supplier</th><th>Date</th><th>Total</th></tr>
+                <tr><th>Return #</th><th>Supplier</th><th>Date</th><th>Total</th><th class="text-end">Actions</th></tr>
             </thead>
             <tbody>
                 {% for purchase_return in returns %}
@@ -21,9 +21,12 @@
                     <td>{{ purchase_return.supplier.name }}</td>
                     <td>{{ purchase_return.return_date|date:"d M Y" }}</td>
                     <td>{{ purchase_return.total|floatformat:2 }}</td>
+                    <td class="text-end">
+                        <a href="{% url 'webui:purchase_return_print' pk=purchase_return.pk %}" target="_blank" rel="noopener" class="btn-ma btn-ma-sm">Print Return</a>
+                    </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="4" class="text-center text-muted py-4">No purchase returns yet.</td></tr>
+                <tr><td colspan="5" class="text-center text-muted py-4">No purchase returns yet.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

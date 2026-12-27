@@ -482,6 +482,13 @@ class ReceiveGoodsForm(forms.Form):
         widget=forms.Select(attrs={"class": "ma-select"}),
         help_text="Who delivered these goods? You can leave blank for walk-in or unknown.",
     )
+    purchase_order = forms.ModelChoiceField(
+        label="Linked Purchase Order (optional)",
+        queryset=PurchaseOrder.objects.none(),
+        required=False,
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        help_text="Link this receipt to a purchase order to update received quantities.",
+    )
     branch = forms.ModelChoiceField(
         label="Branch",
         queryset=Branch.objects.none(),
@@ -510,6 +517,13 @@ class ReceiveGoodsForm(forms.Form):
         self.fields["supplier"].queryset = Supplier.objects.filter(
             is_active=True
         ).order_by("name")
+        purchase_orders = PurchaseOrder.objects.filter(
+            status__in=[
+                PurchaseOrder.STATUS_DRAFT,
+                PurchaseOrder.STATUS_SENT,
+                PurchaseOrder.STATUS_PARTIAL,
+            ]
+        ).select_related("supplier", "branch").order_by("-created_at")
         branch = getattr(user, "default_branch", None) if user else None
         if branch:
             self.fields["branch"].queryset = Branch.objects.filter(
@@ -519,22 +533,37 @@ class ReceiveGoodsForm(forms.Form):
             self.fields["warehouse"].queryset = Warehouse.objects.filter(
                 is_active=True, branch=branch
             )
+            purchase_orders = purchase_orders.filter(branch=branch)
         else:
             self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
             self.fields["warehouse"].queryset = Warehouse.objects.filter(
                 is_active=True
             )
+        self.fields["purchase_order"].queryset = purchase_orders
         self.fields["received_date"].initial = timezone.localdate()
 
     def clean(self):
         cleaned_data = super().clean()
         branch = cleaned_data.get("branch")
         warehouse = cleaned_data.get("warehouse")
+        supplier = cleaned_data.get("supplier")
+        purchase_order = cleaned_data.get("purchase_order")
         if branch and warehouse and warehouse.branch_id != branch.pk:
             self.add_error(
                 "warehouse",
                 "Choose a warehouse that belongs to the selected branch.",
             )
+        if purchase_order:
+            if branch and purchase_order.branch_id != branch.pk:
+                self.add_error(
+                    "purchase_order",
+                    "Choose a purchase order for the selected branch.",
+                )
+            if supplier and purchase_order.supplier_id != supplier.pk:
+                self.add_error(
+                    "purchase_order",
+                    "Choose a purchase order from the selected supplier.",
+                )
         return cleaned_data
 
 

@@ -5,58 +5,122 @@
 
 {% block content %}
 <div class="mb-4">
-    <a href="{% url 'webui:simple_supplier_invoices' %}" class="btn-ma-ghost btn-ma-sm">Back to Supplier Invoices</a>
+    <a href="{% url 'webui:simple_supplier_invoices' %}" class="btn-ma-ghost btn-ma-sm">← Back to Supplier Invoices</a>
 </div>
-<div class="ma-card" style="max-width:800px;">
+
+<div class="ma-card">
     <form method="post" novalidate>
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-        <div class="row g-3">
-            <div class="col-md-6">
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
                 <label for="{{ form.supplier.id_for_label }}" class="form-label small text-muted fw-semibold">Supplier</label>
                 {{ form.supplier }}
                 {% if form.supplier.errors %}<div class="text-danger small">{{ form.supplier.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.grn.id_for_label }}" class="form-label small text-muted fw-semibold">Linked GRN (optional)</label>
                 {{ form.grn }}
                 {% if form.grn.errors %}<div class="text-danger small">{{ form.grn.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.invoice_number.id_for_label }}" class="form-label small text-muted fw-semibold">Invoice Number</label>
                 {{ form.invoice_number }}
                 {% if form.invoice_number.errors %}<div class="text-danger small">{{ form.invoice_number.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.invoice_date.id_for_label }}" class="form-label small text-muted fw-semibold">Invoice Date</label>
                 {{ form.invoice_date }}
                 {% if form.invoice_date.errors %}<div class="text-danger small">{{ form.invoice_date.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.due_date.id_for_label }}" class="form-label small text-muted fw-semibold">Due Date</label>
                 {{ form.due_date }}
                 {% if form.due_date.errors %}<div class="text-danger small">{{ form.due_date.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.subtotal.id_for_label }}" class="form-label small text-muted fw-semibold">Subtotal</label>
                 {{ form.subtotal }}
                 {% if form.subtotal.errors %}<div class="text-danger small">{{ form.subtotal.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.tax.id_for_label }}" class="form-label small text-muted fw-semibold">Tax</label>
                 {{ form.tax }}
                 {% if form.tax.errors %}<div class="text-danger small">{{ form.tax.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
-                <label for="{{ form.total.id_for_label }}" class="form-label small text-muted fw-semibold">Total Amount</label>
+            <div class="col-md-4">
+                <label for="{{ form.total.id_for_label }}" class="form-label small text-muted fw-semibold">Total</label>
                 {{ form.total }}
                 {% if form.total.errors %}<div class="text-danger small">{{ form.total.errors|striptags }}</div>{% endif %}
             </div>
         </div>
+
+        <div class="ma-card-header mb-2">
+            <h2 class="ma-card-title">Invoice Lines</h2>
+            <button type="button" class="btn-ma-ghost btn-ma-sm" onclick="addLine()">+ Add Line</button>
+        </div>
+
+        <div class="ma-table-wrap">
+            <table class="ma-table" id="lines-table">
+                <thead>
+                    <tr>
+                        <th style="min-width:200px;">Product (optional)</th>
+                        <th>Description</th>
+                        <th>Qty</th>
+                        <th>Unit Cost</th>
+                        <th><span class="visually-hidden">Remove line</span></th>
+                    </tr>
+                </thead>
+                <tbody id="lines-body">
+                    <tr>
+                        <td>
+                            <select name="line_product[]" class="ma-select">
+                                <option value="">— none —</option>
+                                {% for p in products %}
+                                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td><input name="line_desc[]" class="ma-input" maxlength="250" placeholder="What was invoiced"></td>
+                        <td><input name="line_quantity[]" type="number" step="0.001" min="0.001" class="ma-input" value="1"></td>
+                        <td><input name="line_unit_cost[]" type="number" step="0.000001" min="0" class="ma-input"></td>
+                        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()" aria-label="Remove invoice line">×</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
         <div class="d-flex gap-2 mt-4">
-            <button type="submit" class="btn-ma">Save Invoice</button>
+            <button type="submit" class="btn-ma">Save Supplier Invoice</button>
             <a href="{% url 'webui:simple_supplier_invoices' %}" class="btn-ma-ghost">Cancel</a>
         </div>
     </form>
 </div>
+
+<template id="line-template">
+    <tr>
+        <td>
+            <select name="line_product[]" class="ma-select">
+                <option value="">— none —</option>
+                {% for p in products %}
+                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td><input name="line_desc[]" class="ma-input" maxlength="250" placeholder="What was invoiced"></td>
+        <td><input name="line_quantity[]" type="number" step="0.001" min="0.001" class="ma-input" value="1"></td>
+        <td><input name="line_unit_cost[]" type="number" step="0.000001" min="0" class="ma-input"></td>
+        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()" aria-label="Remove invoice line">×</button></td>
+    </tr>
+</template>
+
+<script>
+function addLine() {
+    const template = document.getElementById("line-template");
+    document.getElementById("lines-body").appendChild(
+        template.content.cloneNode(true)
+    );
+}
+</script>
 {% endblock %}

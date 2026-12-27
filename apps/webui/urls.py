@@ -38,6 +38,7 @@ urlpatterns = [
     path("shop/receive-goods/", views.receive_goods, name="receive_goods"),
     path("shop/purchase-orders/", views.simple_purchase_orders, name="simple_purchase_orders"),
     path("shop/purchase-orders/add/", views.simple_purchase_order_create, name="simple_po_add"),
+    path("purchase-orders/add/", views.simple_purchase_order_create, name="simple_po_add_alias"),
     path("shop/grns/", views.simple_grns, name="simple_grns"),
     path("shop/supplier-invoices/", views.simple_supplier_invoices, name="simple_supplier_invoices"),
     path("shop/supplier-invoices/add/", views.simple_supplier_invoice_create, name="simple_supplier_invoice_add"),

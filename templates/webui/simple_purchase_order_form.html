@@ -5,43 +5,109 @@
 
 {% block content %}
 <div class="mb-4">
-    <a href="{% url 'webui:simple_purchase_orders' %}" class="btn-ma-ghost btn-ma-sm">Back to Purchase Orders</a>
+    <a href="{% url 'webui:simple_purchase_orders' %}" class="btn-ma-ghost btn-ma-sm">← Back to Purchase Orders</a>
 </div>
-<div class="ma-card" style="max-width:760px;">
-    <form method="post" novalidate>
+
+<div class="ma-card">
+    <form method="post" novalidate id="po-form">
         {% csrf_token %}
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-        <div class="row g-3">
-            <div class="col-md-6">
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
                 <label for="{{ form.po_number.id_for_label }}" class="form-label small text-muted fw-semibold">PO Number</label>
                 {{ form.po_number }}
                 {% if form.po_number.errors %}<div class="text-danger small">{{ form.po_number.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.supplier.id_for_label }}" class="form-label small text-muted fw-semibold">Supplier</label>
                 {{ form.supplier }}
                 {% if form.supplier.errors %}<div class="text-danger small">{{ form.supplier.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="{{ form.branch.id_for_label }}" class="form-label small text-muted fw-semibold">Branch</label>
                 {{ form.branch }}
                 {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-6">
-                <label for="{{ form.expected_date.id_for_label }}" class="form-label small text-muted fw-semibold">Expected Delivery Date</label>
+            <div class="col-md-4">
+                <label for="{{ form.expected_date.id_for_label }}" class="form-label small text-muted fw-semibold">Expected Delivery Date (optional)</label>
                 {{ form.expected_date }}
                 {% if form.expected_date.errors %}<div class="text-danger small">{{ form.expected_date.errors|striptags }}</div>{% endif %}
             </div>
-            <div class="col-md-12">
-                <label for="{{ form.notes.id_for_label }}" class="form-label small text-muted fw-semibold">Notes</label>
+            <div class="col-md-8">
+                <label for="{{ form.notes.id_for_label }}" class="form-label small text-muted fw-semibold">Notes (optional)</label>
                 {{ form.notes }}
                 {% if form.notes.errors %}<div class="text-danger small">{{ form.notes.errors|striptags }}</div>{% endif %}
             </div>
         </div>
+
+        <div class="ma-card-header mb-2">
+            <h2 class="ma-card-title">Products to Order</h2>
+            <button type="button" class="btn-ma-ghost btn-ma-sm" onclick="addLine()">+ Add Product</button>
+        </div>
+
+        <div class="ma-table-wrap">
+            <table class="ma-table" id="lines-table">
+                <thead>
+                    <tr>
+                        <th style="min-width:260px;">Product</th>
+                        <th>Quantity</th>
+                        <th>Unit Cost</th>
+                        <th>Line Total</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="lines-body">
+                    <tr>
+                        <td>
+                            <select name="line_product[]" class="ma-select">
+                                <option value="">Select product...</option>
+                                {% for p in products %}
+                                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td><input name="line_quantity[]" type="number" step="any" min="0.001" class="ma-input" placeholder="e.g. 10"></td>
+                        <td><input name="line_unit_cost[]" type="number" step="0.01" min="0" class="ma-input" placeholder="e.g. 8.00"></td>
+                        <td>—</td>
+                        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()" aria-label="Remove product line">×</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
         <div class="d-flex gap-2 mt-4">
-            <button type="submit" class="btn-ma">Save PO</button>
+            <button type="submit" class="btn-ma">Save Purchase Order</button>
             <a href="{% url 'webui:simple_purchase_orders' %}" class="btn-ma-ghost">Cancel</a>
         </div>
     </form>
 </div>
+
+<template id="line-template">
+    <tr>
+        <td>
+            <select name="line_product[]" class="ma-select">
+                <option value="">Select product...</option>
+                {% for p in products %}
+                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td><input name="line_quantity[]" type="number" step="any" min="0.001" class="ma-input" placeholder="e.g. 10"></td>
+        <td><input name="line_unit_cost[]" type="number" step="0.01" min="0" class="ma-input" placeholder="e.g. 8.00"></td>
+        <td>—</td>
+        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()" aria-label="Remove product line">×</button></td>
+    </tr>
+</template>
+
+<script>
+function addLine() {
+    document.getElementById("lines-body").insertAdjacentHTML(
+        "beforeend",
+        document.getElementById("line-template").innerHTML
+    );
+}
+</script>
 {% endblock %}

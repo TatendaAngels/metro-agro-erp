@@ -37,10 +37,12 @@ from apps.purchasing.models import (
     GoodsReceivedNote,
     GoodsReceivedNoteLine,
     PurchaseOrder,
+    PurchaseOrderLine,
     PurchaseReturn,
     PurchaseReturnLine,
     Supplier,
     SupplierInvoice,
+    SupplierInvoiceLine,
     SupplierPayment,
 )
 from apps.purchasing.services import (
@@ -916,6 +918,63 @@ def receive_goods(request):
                 "products": products,
             })
 
+        purchase_order = form.cleaned_data.get("purchase_order")
+        if purchase_order:
+            purchase_order_lines = list(
+                purchase_order.lines.select_related("product").order_by("pk")
+            )
+            remaining_by_line = {
+                line.pk: max(
+                    line.quantity - (line.quantity_received or Decimal("0")),
+                    Decimal("0"),
+                )
+                for line in purchase_order_lines
+            }
+            mapped_lines = []
+            po_line_errors = []
+
+            for received_line in lines:
+                matching_lines = [
+                    line for line in purchase_order_lines
+                    if line.product_id == received_line["product"].pk
+                ]
+                if not matching_lines:
+                    po_line_errors.append(
+                        f"{received_line['product'].name} is not on "
+                        f"purchase order {purchase_order.po_number}."
+                    )
+                    continue
+
+                quantity_left = received_line["quantity"]
+                for po_line in matching_lines:
+                    if quantity_left <= 0:
+                        break
+                    capacity = remaining_by_line[po_line.pk]
+                    if capacity <= 0:
+                        continue
+                    quantity_for_line = min(quantity_left, capacity)
+                    mapped_line = dict(received_line)
+                    mapped_line["quantity"] = quantity_for_line
+                    mapped_line["purchase_order_line"] = po_line
+                    mapped_lines.append(mapped_line)
+                    remaining_by_line[po_line.pk] -= quantity_for_line
+                    quantity_left -= quantity_for_line
+
+                if quantity_left > 0:
+                    mapped_line = dict(received_line)
+                    mapped_line["quantity"] = quantity_left
+                    mapped_line["purchase_order_line"] = matching_lines[-1]
+                    mapped_lines.append(mapped_line)
+
+            if po_line_errors:
+                for line_error in po_line_errors:
+                    messages.error(request, line_error)
+                return render(request, "webui/receive_goods.html", {
+                    "form": form,
+                    "products": products,
+                })
+            lines = mapped_lines
+
         today = timezone.localdate().strftime("%Y%m%d")
         last = GoodsReceivedNote.objects.filter(
             grn_number__startswith=f"GRN{today}-"
@@ -927,7 +986,11 @@ def receive_goods(request):
             with transaction.atomic():
                 grn = GoodsReceivedNote.objects.create(
                     grn_number=grn_number,
-                    supplier=form.cleaned_data["supplier"],
+                    supplier=(
+                        form.cleaned_data["supplier"]
+                        or (purchase_order.supplier if purchase_order else None)
+                    ),
+                    purchase_order=purchase_order,
                     branch=form.cleaned_data["branch"],
                     warehouse=form.cleaned_data["warehouse"],
                     received_date=form.cleaned_data["received_date"],
@@ -942,6 +1005,7 @@ def receive_goods(request):
                         unit_cost=line["unit_cost"],
                         batch_number=line["batch_number"],
                         expiry_date=line["expiry_date"],
+                        purchase_order_line=line.get("purchase_order_line"),
                     )
                     for line in lines
                 ])
@@ -1182,15 +1246,105 @@ def simple_supplier_edit(request, pk):
 @login_required
 def simple_purchase_order_create(request):
     form = SimplePurchaseOrderForm(request.POST or None, user=request.user)
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).order_by("name")
+
     if request.method == "POST" and form.is_valid():
-        po = form.save(commit=False)
-        po.created_by = request.user
-        po.status = PurchaseOrder.STATUS_DRAFT
-        po.save()
-        messages.success(request, f"Purchase Order {po.po_number} created.")
+        product_ids = request.POST.getlist("line_product[]")
+        quantities = request.POST.getlist("line_quantity[]")
+        unit_costs = request.POST.getlist("line_unit_cost[]")
+
+        if len({len(product_ids), len(quantities), len(unit_costs)}) != 1:
+            messages.error(request, "Each purchase order line must include all its fields.")
+            return render(request, "webui/simple_purchase_order_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        product_id_field = forms.IntegerField(min_value=1)
+        quantity_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=3,
+            min_value=Decimal("0.001"),
+        )
+        unit_cost_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=6,
+            min_value=Decimal("0"),
+        )
+        lines = []
+        line_errors = []
+
+        for row_number, (product_id_raw, quantity_raw, cost_raw) in enumerate(
+            zip(product_ids, quantities, unit_costs),
+            start=1,
+        ):
+            product_id_raw = product_id_raw.strip()
+            quantity_raw = quantity_raw.strip()
+            cost_raw = cost_raw.strip()
+            if not any((product_id_raw, quantity_raw, cost_raw)):
+                continue
+            if not product_id_raw:
+                line_errors.append(f"Line {row_number}: choose a product.")
+                continue
+
+            try:
+                product_id = product_id_field.clean(product_id_raw)
+                quantity = quantity_field.clean(quantity_raw)
+                unit_cost = unit_cost_field.clean(cost_raw or "0")
+            except ValidationError as exc:
+                line_errors.append(f"Line {row_number}: {exc.messages[0]}")
+                continue
+
+            product = products.filter(pk=product_id).first()
+            if product is None:
+                line_errors.append(f"Line {row_number}: choose an active product.")
+                continue
+            lines.append({
+                "product": product,
+                "quantity": quantity,
+                "unit_cost": unit_cost,
+            })
+
+        if line_errors:
+            for line_error in line_errors:
+                messages.error(request, line_error)
+            return render(request, "webui/simple_purchase_order_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        with transaction.atomic():
+            po = form.save(commit=False)
+            po.created_by = request.user
+            po.status = PurchaseOrder.STATUS_DRAFT
+            po.save()
+            PurchaseOrderLine.objects.bulk_create([
+                PurchaseOrderLine(
+                    purchase_order=po,
+                    product=line["product"],
+                    quantity=line["quantity"],
+                    unit_cost=line["unit_cost"],
+                )
+                for line in lines
+            ])
+
+        if not lines:
+            messages.warning(
+                request,
+                f"PO {po.po_number} saved, but no lines were added. Edit to add products.",
+            )
+        else:
+            messages.success(
+                request,
+                f"Purchase Order {po.po_number} created with {len(lines)} line(s).",
+            )
         return redirect("webui:simple_purchase_orders")
+
     return render(request, "webui/simple_purchase_order_form.html", {
         "form": form,
+        "products": products,
     })
 
 
@@ -1207,15 +1361,112 @@ def simple_supplier_invoices(request):
 @login_required
 def simple_supplier_invoice_create(request):
     form = SimpleSupplierInvoiceForm(request.POST or None)
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).order_by("name")
+
     if request.method == "POST" and form.is_valid():
-        invoice = form.save()
+        descriptions = request.POST.getlist("line_desc[]")
+        product_ids = request.POST.getlist("line_product[]")
+        quantities = request.POST.getlist("line_quantity[]")
+        unit_costs = request.POST.getlist("line_unit_cost[]")
+        if len({len(descriptions), len(product_ids), len(quantities), len(unit_costs)}) != 1:
+            messages.error(request, "Each invoice line must include all its fields.")
+            return render(request, "webui/simple_supplier_invoice_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        description_field = forms.CharField(max_length=250, required=False)
+        product_id_field = forms.IntegerField(min_value=1)
+        quantity_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=3,
+            min_value=Decimal("0.001"),
+        )
+        unit_cost_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=6,
+            min_value=Decimal("0"),
+        )
+        lines = []
+        line_errors = []
+
+        for row_number, (description_raw, product_id_raw, quantity_raw, cost_raw) in enumerate(
+            zip(descriptions, product_ids, quantities, unit_costs),
+            start=1,
+        ):
+            description_raw = description_raw.strip()
+            product_id_raw = product_id_raw.strip()
+            quantity_raw = quantity_raw.strip()
+            cost_raw = cost_raw.strip()
+            if not any((description_raw, product_id_raw, quantity_raw, cost_raw)):
+                continue
+
+            try:
+                description = description_field.clean(description_raw)
+                product_id = (
+                    product_id_field.clean(product_id_raw)
+                    if product_id_raw else None
+                )
+                quantity = quantity_field.clean(quantity_raw)
+                unit_cost = unit_cost_field.clean(cost_raw or "0")
+            except ValidationError as exc:
+                line_errors.append(f"Line {row_number}: {exc.messages[0]}")
+                continue
+
+            product = None
+            if product_id is not None:
+                product = products.filter(pk=product_id).first()
+                if product is None:
+                    line_errors.append(
+                        f"Line {row_number}: choose an active product."
+                    )
+                    continue
+            if not description and not product:
+                line_errors.append(
+                    f"Line {row_number}: enter a description or choose a product."
+                )
+                continue
+
+            lines.append({
+                "description": description or product.name,
+                "product": product,
+                "quantity": quantity,
+                "unit_cost": unit_cost,
+            })
+
+        if line_errors:
+            for line_error in line_errors:
+                messages.error(request, line_error)
+            return render(request, "webui/simple_supplier_invoice_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        with transaction.atomic():
+            invoice = form.save()
+            SupplierInvoiceLine.objects.bulk_create([
+                SupplierInvoiceLine(
+                    invoice=invoice,
+                    description=line["description"],
+                    product=line["product"],
+                    quantity=line["quantity"],
+                    unit_cost=line["unit_cost"],
+                    line_total=(line["quantity"] * line["unit_cost"]).quantize(
+                        Decimal("0.01")
+                    ),
+                )
+                for line in lines
+            ])
         messages.success(
             request,
-            f"Supplier Invoice {invoice.invoice_number} saved.",
+            f"Supplier Invoice {invoice.invoice_number} saved with {len(lines)} line(s).",
         )
         return redirect("webui:simple_supplier_invoices")
     return render(request, "webui/simple_supplier_invoice_form.html", {
         "form": form,
+        "products": products,
     })
 
 
@@ -1360,7 +1611,9 @@ def simple_purchase_return_create(request):
 @login_required
 def supplier_invoice_print(request, pk):
     invoice = get_object_or_404(
-        SupplierInvoice.objects.select_related("supplier", "grn"),
+        SupplierInvoice.objects.select_related(
+            "supplier", "grn"
+        ).prefetch_related("lines__product"),
         pk=pk,
     )
     biz = BusinessSettings.get_solo()

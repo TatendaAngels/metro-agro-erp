@@ -1,3 +1,6 @@
+from datetime import date
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -5,7 +8,13 @@ from django.urls import reverse
 from apps.accounting.models import Account, Expense, JournalEntry
 from apps.core.models import Branch, Warehouse
 from apps.customers.models import Customer
-from apps.purchasing.models import GoodsReceivedNote, Supplier
+from apps.purchasing.models import (
+    GoodsReceivedNote,
+    PurchaseOrder,
+    Supplier,
+    SupplierInvoice,
+    SupplierInvoiceLine,
+)
 from apps.webui.forms import (
     ReceiveGoodsForm,
     SimpleCustomerForm,
@@ -112,6 +121,53 @@ class SimpleBusinessFormsTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn("warehouse", form.errors)
+
+    def test_receive_goods_form_rejects_purchase_order_from_another_supplier(self):
+        supplier = Supplier.objects.create(name="Supplier A")
+        other_supplier = Supplier.objects.create(name="Supplier B")
+        branch = Branch.objects.create(name="Main", code="MAIN")
+        warehouse = Warehouse.objects.create(
+            branch=branch,
+            name="Main Store",
+            code="MAIN",
+        )
+        purchase_order = PurchaseOrder.objects.create(
+            po_number="PO-1",
+            supplier=supplier,
+            branch=branch,
+        )
+        form = ReceiveGoodsForm(data={
+            "supplier": other_supplier.pk,
+            "purchase_order": purchase_order.pk,
+            "branch": branch.pk,
+            "warehouse": warehouse.pk,
+            "received_date": "2026-12-27",
+            "notes": "",
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("purchase_order", form.errors)
+
+    def test_supplier_invoice_line_calculates_total(self):
+        supplier = Supplier.objects.create(name="Supplier A")
+        invoice = SupplierInvoice.objects.create(
+            supplier=supplier,
+            invoice_number="INV-1",
+            invoice_date=date(2026, 12, 27),
+            subtotal=Decimal("6.25"),
+            tax=Decimal("0.00"),
+            total=Decimal("6.25"),
+        )
+
+        line = SupplierInvoiceLine.objects.create(
+            invoice=invoice,
+            description="Seed",
+            quantity=Decimal("2"),
+            unit_cost=Decimal("3.125"),
+        )
+
+        line.refresh_from_db()
+        self.assertEqual(line.line_total, Decimal("6.25"))
 
     def test_supplier_invoice_form_rejects_grn_from_another_supplier(self):
         supplier = Supplier.objects.create(name="Supplier A")

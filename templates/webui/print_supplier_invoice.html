@@ -25,6 +25,10 @@
         .meta { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
         .meta h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: #64748b; }
         .meta p { margin: 6px 0; }
+        table { width: 100%; border-collapse: collapse; margin: 18px 0; }
+        thead th { background: #f1f5f9; text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 2px solid #cbd5e1; }
+        tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+        .right { text-align: right; }
         .totals { width: 320px; max-width: 100%; margin-left: auto; }
         .totals .row { display: flex; justify-content: space-between; padding: 6px 0; }
         .totals .grand { font-weight: 800; font-size: 16px; border-top: 2px solid #0f172a; padding-top: 8px; }
@@ -76,6 +80,30 @@
                 {% if inv.grn %}<p><strong>GRN:</strong> {{ inv.grn.grn_number }}</p>{% endif %}
             </div>
         </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Description</th>
+                    <th class="right">Qty</th>
+                    <th class="right">Unit Cost</th>
+                    <th class="right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in inv.lines.all %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{% if line.description %}{{ line.description }}{% elif line.product %}{{ line.product.name }}{% else %}Invoice line{% endif %}</td>
+                    <td class="right">{{ line.quantity|floatformat:"-3" }}</td>
+                    <td class="right">{{ line.unit_cost|floatformat:2 }}</td>
+                    <td class="right">{{ line.line_total|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted">No lines recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
         <div class="totals">
             <div class="row"><span>Subtotal</span><span>{{ inv.subtotal|floatformat:2 }}</span></div>
             <div class="row"><span>Tax</span><span>{{ inv.tax|floatformat:2 }}</span></div>

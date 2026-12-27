@@ -191,6 +191,38 @@ class SupplierInvoice(models.Model):
         return f"{self.invoice_number} — {self.supplier.name}"
 
 
+class SupplierInvoiceLine(models.Model):
+    invoice = models.ForeignKey(
+        SupplierInvoice, on_delete=models.CASCADE, related_name="lines"
+    )
+    product = models.ForeignKey(
+        "inventory.Product", null=True, blank=True, on_delete=models.PROTECT
+    )
+    description = models.CharField(max_length=250, blank=True)
+    quantity = models.DecimalField(
+        max_digits=18, decimal_places=3, default=Decimal("1")
+    )
+    unit_cost = models.DecimalField(
+        max_digits=18, decimal_places=6, default=Decimal("0")
+    )
+    line_total = models.DecimalField(
+        max_digits=18, decimal_places=2, default=Decimal("0.00")
+    )
+
+    def save(self, *args, **kwargs):
+        self.line_total = (
+            (self.quantity or Decimal("0"))
+            * (self.unit_cost or Decimal("0"))
+        )
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        label = self.description or (
+            self.product.sku if self.product else "Line"
+        )
+        return f"{label} x {self.quantity}"
+
+
 class SupplierPayment(models.Model):
     supplier = models.ForeignKey(
         Supplier, on_delete=models.PROTECT, related_name="payments"
