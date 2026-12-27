@@ -4,9 +4,10 @@ from django import forms
 from django.forms import modelform_factory
 
 from apps.accounting.models import Account, Expense
-from apps.core.models import UnitOfMeasure, Warehouse
+from apps.core.models import Branch, UnitOfMeasure, Warehouse
 from apps.customers.models import Customer
 from apps.inventory.models import Product
+from apps.purchasing.models import Supplier
 
 from .registry import UIModelConfig
 
@@ -464,3 +465,67 @@ class SimpleExpenseForm(forms.ModelForm):
             is_active=True,
             account_type=Account.TYPE_ASSET,
         ).order_by("name")
+
+
+class ReceiveGoodsForm(forms.Form):
+    supplier = forms.ModelChoiceField(
+        label="Supplier (optional)",
+        queryset=Supplier.objects.none(),
+        required=False,
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        help_text="Who delivered these goods? You can leave blank for walk-in or unknown.",
+    )
+    branch = forms.ModelChoiceField(
+        label="Branch",
+        queryset=Branch.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    warehouse = forms.ModelChoiceField(
+        label="Warehouse / Location",
+        queryset=Warehouse.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        help_text="Where the goods will be kept.",
+    )
+    received_date = forms.DateField(
+        label="Date Received",
+        widget=forms.DateInput(attrs={"class": "ma-input", "type": "date"}),
+    )
+    notes = forms.CharField(
+        label="Notes (optional)",
+        required=False,
+        widget=forms.Textarea(attrs={"class": "ma-input", "rows": 2}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        from django.utils import timezone
+
+        super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.filter(
+            is_active=True
+        ).order_by("name")
+        branch = getattr(user, "default_branch", None) if user else None
+        if branch:
+            self.fields["branch"].queryset = Branch.objects.filter(
+                is_active=True, pk=branch.pk
+            )
+            self.fields["branch"].initial = branch.pk
+            self.fields["warehouse"].queryset = Warehouse.objects.filter(
+                is_active=True, branch=branch
+            )
+        else:
+            self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
+            self.fields["warehouse"].queryset = Warehouse.objects.filter(
+                is_active=True
+            )
+        self.fields["received_date"].initial = timezone.localdate()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        branch = cleaned_data.get("branch")
+        warehouse = cleaned_data.get("warehouse")
+        if branch and warehouse and warehouse.branch_id != branch.pk:
+            self.add_error(
+                "warehouse",
+                "Choose a warehouse that belongs to the selected branch.",
+            )
+        return cleaned_data

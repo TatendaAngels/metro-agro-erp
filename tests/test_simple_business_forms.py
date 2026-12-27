@@ -3,9 +3,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounting.models import Account, Expense, JournalEntry
-from apps.core.models import Branch
+from apps.core.models import Branch, Warehouse
 from apps.customers.models import Customer
-from apps.webui.forms import SimpleCustomerForm, SimpleExpenseForm
+from apps.webui.forms import (
+    ReceiveGoodsForm,
+    SimpleCustomerForm,
+    SimpleExpenseForm,
+)
 
 
 class SimpleBusinessFormsTests(TestCase):
@@ -68,6 +72,43 @@ class SimpleBusinessFormsTests(TestCase):
         })
 
         self.assertTrue(form.is_valid(), form.errors)
+
+    def test_receive_goods_form_allows_unknown_supplier(self):
+        branch = Branch.objects.create(name="Main", code="MAIN")
+        warehouse = Warehouse.objects.create(
+            branch=branch,
+            name="Main Store",
+            code="MAIN",
+        )
+        form = ReceiveGoodsForm(data={
+            "supplier": "",
+            "branch": branch.pk,
+            "warehouse": warehouse.pk,
+            "received_date": "2026-12-27",
+            "notes": "",
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.cleaned_data["supplier"])
+
+    def test_receive_goods_form_rejects_warehouse_from_another_branch(self):
+        branch = Branch.objects.create(name="Main", code="MAIN")
+        other_branch = Branch.objects.create(name="South", code="SOUTH")
+        warehouse = Warehouse.objects.create(
+            branch=other_branch,
+            name="South Store",
+            code="SOUTH",
+        )
+        form = ReceiveGoodsForm(data={
+            "supplier": "",
+            "branch": branch.pk,
+            "warehouse": warehouse.pk,
+            "received_date": "2026-12-27",
+            "notes": "",
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("warehouse", form.errors)
 
 
 class SimpleCustomerViewTests(TestCase):

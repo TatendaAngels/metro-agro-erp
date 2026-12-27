@@ -3,13 +3,17 @@ import io
 from decimal import Decimal
 
 from django.apps import apps
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db import transaction
-from django.db.models import F, Q
+from django.db import IntegrityError, transaction
+from django.db.models import F, Max, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.utils import timezone
 
 from apps.accounting.models import Expense
 from apps.accounting.services import (
@@ -29,11 +33,17 @@ from apps.inventory.services import (
     issue_stock,
     receive_stock,
 )
-from apps.purchasing.services import receive_grn
+from apps.purchasing.models import (
+    GoodsReceivedNote,
+    GoodsReceivedNoteLine,
+    PurchaseOrder,
+)
+from apps.purchasing.services import ReceivingError, receive_grn
 
 from .forms import (
     AddStockForm,
     RemoveStockForm,
+    ReceiveGoodsForm,
     SimpleCustomerForm,
     SimpleExpenseForm,
     SimpleProductForm,
@@ -722,4 +732,214 @@ def simple_expense_create(request):
     return render(request, "webui/simple_expense_form.html", {
         "form": form,
         "is_edit": False,
+    })
+
+
+@login_required
+def purchase_order_print(request, pk):
+    po = get_object_or_404(
+        PurchaseOrder.objects.select_related(
+            "supplier", "branch", "created_by"
+        ).prefetch_related("lines__product"),
+        pk=pk,
+    )
+    lines = list(po.lines.all())
+    total = Decimal("0")
+    for line in lines:
+        line.line_total = line.quantity * line.unit_cost
+        total += line.line_total
+    biz = BusinessSettings.get_solo()
+    return render(request, "webui/print_po.html", {
+        "po": po,
+        "biz": biz,
+        "lines": lines,
+        "total": total,
+    })
+
+
+@login_required
+def grn_print(request, pk):
+    grn = get_object_or_404(
+        GoodsReceivedNote.objects.select_related(
+            "supplier", "branch", "warehouse", "received_by"
+        ).prefetch_related("lines__product"),
+        pk=pk,
+    )
+    lines = list(grn.lines.all())
+    total = Decimal("0")
+    for line in lines:
+        line.line_total = line.quantity * line.unit_cost
+        total += line.line_total
+    biz = BusinessSettings.get_solo()
+    receipt = ReceiptSettings.get_solo()
+    return render(
+        request, "webui/print_grn.html",
+        {
+            "grn": grn,
+            "biz": biz,
+            "receipt": receipt,
+            "lines": lines,
+            "total": total,
+        },
+    )
+
+
+@login_required
+def simple_purchase_orders(request):
+    qs = PurchaseOrder.objects.select_related(
+        "supplier", "branch"
+    ).order_by("-created_at")
+    return render(request, "webui/simple_purchase_orders.html", {"orders": qs[:200]})
+
+
+@login_required
+def simple_grns(request):
+    qs = GoodsReceivedNote.objects.select_related(
+        "supplier", "branch", "warehouse"
+    ).order_by("-created_at")
+    return render(request, "webui/simple_grns.html", {"grns": qs[:200]})
+
+
+@login_required
+def receive_goods(request):
+    form = ReceiveGoodsForm(request.POST or None, user=request.user)
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).order_by("name")
+
+    if request.method == "POST" and form.is_valid():
+        product_ids = request.POST.getlist("line_product[]")
+        quantities = request.POST.getlist("line_quantity[]")
+        unit_costs = request.POST.getlist("line_unit_cost[]")
+        batches = request.POST.getlist("line_batch[]")
+        expiries = request.POST.getlist("line_expiry[]")
+        line_values = (product_ids, quantities, unit_costs, batches, expiries)
+
+        if len({len(values) for values in line_values}) != 1:
+            messages.error(request, "Each product line must include all its fields.")
+            return render(request, "webui/receive_goods.html", {
+                "form": form,
+                "products": products,
+            })
+
+        quantity_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=3,
+            min_value=Decimal("0.001"),
+        )
+        unit_cost_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=6,
+            min_value=Decimal("0"),
+        )
+        product_id_field = forms.IntegerField(min_value=1)
+        expiry_field = forms.DateField(required=False)
+        lines = []
+        line_errors = []
+
+        for idx, (product_id_text, quantity_text, unit_cost_text, batch_text, expiry_text) in enumerate(
+            zip(product_ids, quantities, unit_costs, batches, expiries),
+            start=1,
+        ):
+            row_values = (
+                product_id_text,
+                quantity_text,
+                unit_cost_text,
+                batch_text,
+                expiry_text,
+            )
+            if not any(value.strip() for value in row_values):
+                continue
+            if not product_id_text.strip():
+                line_errors.append(f"Line {idx}: choose a product.")
+                continue
+
+            try:
+                product_id = product_id_field.clean(product_id_text)
+                quantity = quantity_field.clean(quantity_text)
+                unit_cost = unit_cost_field.clean(unit_cost_text or "0")
+                expiry_date = expiry_field.clean(expiry_text)
+            except ValidationError as exc:
+                line_errors.append(f"Line {idx}: {exc.messages[0]}")
+                continue
+
+            product = products.filter(pk=product_id).first()
+            if product is None:
+                line_errors.append(f"Line {idx}: choose an active product.")
+                continue
+
+            batch_number = batch_text.strip()
+            if len(batch_number) > 80:
+                line_errors.append(f"Line {idx}: batch number must be 80 characters or fewer.")
+                continue
+            if product.track_batch and not batch_number:
+                line_errors.append(f"Line {idx}: {product.name} requires a batch number.")
+                continue
+            if product.track_batch and product.track_expiry and not expiry_date:
+                line_errors.append(f"Line {idx}: {product.name} requires an expiry date.")
+                continue
+
+            lines.append({
+                "product": product,
+                "quantity": quantity,
+                "unit_cost": unit_cost,
+                "batch_number": batch_number,
+                "expiry_date": expiry_date,
+            })
+
+        for line_error in line_errors:
+            messages.error(request, line_error)
+        if line_errors:
+            return render(request, "webui/receive_goods.html", {
+                "form": form,
+                "products": products,
+            })
+        if not lines:
+            messages.error(request, "Please add at least one product line with a quantity.")
+            return render(request, "webui/receive_goods.html", {
+                "form": form,
+                "products": products,
+            })
+
+        today = timezone.localdate().strftime("%Y%m%d")
+        last = GoodsReceivedNote.objects.filter(
+            grn_number__startswith=f"GRN{today}-"
+        ).aggregate(m=Max("grn_number"))["m"]
+        seq = int(last.split("-")[-1]) + 1 if last else 1
+        grn_number = f"GRN{today}-{seq:05d}"
+
+        try:
+            with transaction.atomic():
+                grn = GoodsReceivedNote.objects.create(
+                    grn_number=grn_number,
+                    supplier=form.cleaned_data["supplier"],
+                    branch=form.cleaned_data["branch"],
+                    warehouse=form.cleaned_data["warehouse"],
+                    received_date=form.cleaned_data["received_date"],
+                    notes=form.cleaned_data.get("notes") or "",
+                    received_by=request.user,
+                )
+                GoodsReceivedNoteLine.objects.bulk_create([
+                    GoodsReceivedNoteLine(
+                        grn=grn,
+                        product=line["product"],
+                        quantity=line["quantity"],
+                        unit_cost=line["unit_cost"],
+                        batch_number=line["batch_number"],
+                        expiry_date=line["expiry_date"],
+                    )
+                    for line in lines
+                ])
+                receive_grn(grn, user=request.user)
+        except (ReceivingError, ValueError) as exc:
+            messages.error(request, str(exc))
+        except IntegrityError:
+            messages.error(request, "Could not save this receipt because its data conflicts. Please retry.")
+        else:
+            messages.success(request, f"Goods received: {grn.grn_number}. Stock updated.")
+            return redirect("webui:grn_print", pk=grn.pk)
+
+    return render(request, "webui/receive_goods.html", {
+        "form": form,
+        "products": products,
     })

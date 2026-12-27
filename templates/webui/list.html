@@ -44,6 +44,12 @@
                             {% if cfg.slug == "sales" %}
                                 <a href="{% url 'pos:receipt' sale_id=row.obj.pk %}" class="btn-ma btn-ma-sm" target="_blank" rel="noopener">Receipt</a>
                             {% endif %}
+                            {% if cfg.slug == "purchase-orders" %}
+                                <a href="{% url 'webui:purchase_order_print' pk=row.obj.pk %}" target="_blank" rel="noopener" class="btn-ma btn-ma-sm">Print PO</a>
+                            {% endif %}
+                            {% if cfg.slug == "goods-received" %}
+                                <a href="{% url 'webui:grn_print' pk=row.obj.pk %}" target="_blank" rel="noopener" class="btn-ma btn-ma-sm">Print Receipt</a>
+                            {% endif %}
                             {% if cfg.slug == "goods-received" and not row.obj.stock_applied %}
                                 <a href="{% url 'webui:grn_receive' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">Apply Stock</a>
                             {% endif %}

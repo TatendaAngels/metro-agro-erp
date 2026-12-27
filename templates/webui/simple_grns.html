@@ -1,0 +1,50 @@
+{% extends "base_app.html" %}
+
+{% block title %}Goods Received — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Goods Received Notes{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="text-muted small">Goods received from suppliers</div>
+    <a href="{% url 'webui:receive_goods' %}" class="btn-ma">+ Receive Goods</a>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>GRN Number</th>
+                    <th>Supplier</th>
+                    <th>Warehouse</th>
+                    <th>Date Received</th>
+                    <th>Stock Applied</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in grns %}
+                <tr>
+                    <td class="fw-bold">{{ g.grn_number }}</td>
+                    <td>{{ g.supplier.name|default:"—" }}</td>
+                    <td>{{ g.warehouse.name }}</td>
+                    <td>{{ g.received_date|date:"d M Y" }}</td>
+                    <td>
+                        {% if g.stock_applied %}
+                            <span class="ma-badge ma-badge-green">Applied</span>
+                        {% else %}
+                            <span class="ma-badge ma-badge-amber">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:right;">
+                        <a href="{% url 'webui:grn_print' pk=g.pk %}" target="_blank" class="btn-ma btn-ma-sm">Print Receipt</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No goods received yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

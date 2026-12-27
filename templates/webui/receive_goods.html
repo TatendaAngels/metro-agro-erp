@@ -1,0 +1,122 @@
+{% extends "base_app.html" %}
+
+{% block title %}Receive Goods — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Receive Goods{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:stock_hub' %}" class="btn-ma-ghost btn-ma-sm">Back to Stock</a>
+</div>
+
+<div class="ma-card">
+    <form method="post" novalidate id="receive-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.supplier.id_for_label }}">Supplier (optional)</label>
+                {{ form.supplier }}
+                {% if form.supplier.errors %}<div class="text-danger small">{{ form.supplier.errors|striptags }}</div>{% endif %}
+                <div class="text-muted small mt-1">Who brought the goods.</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.branch.id_for_label }}">Branch</label>
+                {{ form.branch }}
+                {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.warehouse.id_for_label }}">Warehouse / Location</label>
+                {{ form.warehouse }}
+                {% if form.warehouse.errors %}<div class="text-danger small">{{ form.warehouse.errors|striptags }}</div>{% endif %}
+                <div class="text-muted small mt-1">Where the goods are stored.</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.received_date.id_for_label }}">Date Received</label>
+                {{ form.received_date }}
+                {% if form.received_date.errors %}<div class="text-danger small">{{ form.received_date.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-8">
+                <label class="form-label small text-muted fw-semibold" for="{{ form.notes.id_for_label }}">Notes (optional)</label>
+                {{ form.notes }}
+                {% if form.notes.errors %}<div class="text-danger small">{{ form.notes.errors|striptags }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="ma-card-header mb-2">
+            <h2 class="ma-card-title">Items Received</h2>
+            <button type="button" class="btn-ma-ghost btn-ma-sm" onclick="addRow()">+ Add Line</button>
+        </div>
+
+        <div class="ma-table-wrap">
+            <table class="ma-table" id="lines-table">
+                <thead>
+                    <tr>
+                        <th style="min-width:220px;">Product</th>
+                        <th>Quantity</th>
+                        <th>Unit Cost</th>
+                        <th>Batch</th>
+                        <th>Expiry</th>
+                        <th><span class="visually-hidden">Remove line</span></th>
+                    </tr>
+                </thead>
+                <tbody id="lines-body">
+                    <tr>
+                        <td>
+                            <select name="line_product[]" class="ma-select" aria-label="Product">
+                                <option value="">Select product...</option>
+                                {% for p in products %}
+                                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                                {% empty %}
+                                    <option value="" disabled>No active products</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td><input name="line_quantity[]" type="number" step="0.001" min="0.001" class="ma-input" placeholder="e.g. 5" aria-label="Quantity"></td>
+                        <td><input name="line_unit_cost[]" type="number" step="0.000001" min="0" class="ma-input" placeholder="e.g. 8.00" aria-label="Unit cost"></td>
+                        <td><input name="line_batch[]" type="text" maxlength="80" class="ma-input" placeholder="Optional" aria-label="Batch number"></td>
+                        <td><input name="line_expiry[]" type="date" class="ma-input" aria-label="Expiry date"></td>
+                        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()" aria-label="Remove line">Remove</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save &amp; Receive Stock</button>
+            <a href="{% url 'webui:stock_hub' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<template id="line-template">
+    <tr>
+        <td>
+            <select name="line_product[]" class="ma-select" aria-label="Product">
+                <option value="">Select product...</option>
+                {% for p in products %}
+                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                {% empty %}
+                    <option value="" disabled>No active products</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td><input name="line_quantity[]" type="number" step="0.001" min="0.001" class="ma-input" placeholder="e.g. 5" aria-label="Quantity"></td>
+        <td><input name="line_unit_cost[]" type="number" step="0.000001" min="0" class="ma-input" placeholder="e.g. 8.00" aria-label="Unit cost"></td>
+        <td><input name="line_batch[]" type="text" maxlength="80" class="ma-input" placeholder="Optional" aria-label="Batch number"></td>
+        <td><input name="line_expiry[]" type="date" class="ma-input" aria-label="Expiry date"></td>
+        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()" aria-label="Remove line">Remove</button></td>
+    </tr>
+</template>
+
+<script>
+function addRow() {
+    const template = document.getElementById("line-template");
+    document.getElementById("lines-body").appendChild(
+        template.content.cloneNode(true)
+    );
+}
+</script>
+{% endblock %}

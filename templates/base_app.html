@@ -60,6 +60,16 @@
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
             Stock Management
         </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'receive_goods' %}active{% endif %}"
+           href="{% url 'webui:receive_goods' %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
+            Receive Goods
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_grns' %}active{% endif %}"
+           href="{% url 'webui:simple_grns' %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Purchase Receipts
+        </a>
 
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_customers' or request.resolver_match.url_name == 'simple_customer_add' or request.resolver_match.url_name == 'simple_customer_edit' %}active{% endif %}"
            href="{% url 'webui:simple_customers' %}">
@@ -102,8 +112,8 @@
             <a class="ma-nav-link" href="{% url 'webui:list' slug='stock-transfers' %}">Stock Transfers</a>
             <a class="ma-nav-link" href="{% url 'webui:list' slug='stock-counts' %}">Stock Counts</a>
             <a class="ma-nav-link" href="{% url 'webui:list' slug='suppliers' %}">Suppliers</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='purchase-orders' %}">Purchase Orders</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='goods-received' %}">Goods Receiving</a>
+            <a class="ma-nav-link" href="{% url 'webui:simple_purchase_orders' %}">Purchase Orders</a>
+            <a class="ma-nav-link" href="{% url 'webui:simple_grns' %}">Purchase Receipts (GRNs)</a>
             <a class="ma-nav-link" href="{% url 'webui:list' slug='accounts' %}">Chart of Accounts</a>
             <a class="ma-nav-link" href="{% url 'webui:list' slug='journal-entries' %}">Journal Ledger</a>
             <a class="ma-nav-link" href="{% url 'webui:list' slug='branches' %}">Branches</a>

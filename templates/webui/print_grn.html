@@ -1,0 +1,113 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Receipt {{ grn.grn_number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; font-family: "Courier New", monospace; background: #e2e8f0; color: #000; }
+        .toolbar { background: #0f2318; color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: Inter, -apple-system, "Segoe UI", sans-serif; }
+        .toolbar-actions { display: flex; gap: 8px; }
+        .toolbar button { background: #10b981; color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+        .toolbar button.ghost { background: transparent; border: 1px solid rgba(255,255,255,.3); }
+        .stage { display: flex; justify-content: center; padding: 24px 12px; }
+        .paper { background: #fff; padding: 16px 14px; box-shadow: 0 10px 30px rgba(15,23,42,.18); line-height: 1.45; font-size: 12px; border-radius: 4px; }
+        .paper-80mm { width: 80mm; }
+        .paper-58mm { width: 58mm; font-size: 11px; }
+        .paper-A4 { width: 210mm; padding: 18mm 15mm; font-size: 13px; }
+        .center { text-align: center; }
+        .line { border-top: 1px dashed #000; margin: 8px 0; }
+        .row { display: flex; justify-content: space-between; gap: 8px; }
+        .small { font-size: 11px; }
+        .bold { font-weight: 700; }
+        .items-row { display: flex; gap: 6px; margin-bottom: 3px; }
+        .items-row .name { flex: 1; }
+        .items-row .qty { width: 40px; text-align: right; }
+        .items-row .cost { width: 62px; text-align: right; }
+        .items-row .total { width: 72px; text-align: right; }
+        @media print {
+            body { background: #fff; }
+            .toolbar { display: none !important; }
+            .stage { padding: 0; }
+            .paper { box-shadow: none; border-radius: 0; padding: 0; }
+            .paper-80mm { width: 80mm; }
+            .paper-58mm { width: 58mm; }
+            .paper-A4 { width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <strong>Purchase Receipt {{ grn.grn_number }}</strong>
+    <div class="toolbar-actions">
+        <button type="button" onclick="window.print()">Print</button>
+        <button type="button" class="ghost" onclick="window.close()">Close</button>
+    </div>
+</div>
+
+<div class="stage">
+    <div class="paper paper-{{ receipt.paper_size }}">
+        {% if receipt.show_logo %}
+            <div class="center"><img src="{% static 'img/logo.jpg' %}" alt="" style="height:42px;"></div>
+        {% endif %}
+        {% if receipt.header_text %}<div class="center small">{{ receipt.header_text }}</div>{% endif %}
+        {% if receipt.show_business_name %}
+            <div class="center bold" style="font-size:14px;">{{ biz.business_name|default:"METRO AGRO HARDWARE" }}</div>
+        {% endif %}
+        {% if receipt.show_address and biz.address %}<div class="center small">{{ biz.address }}</div>{% endif %}
+        {% if receipt.show_phone and biz.phone %}<div class="center small">Tel: {{ biz.phone }}</div>{% endif %}
+
+        <div class="line"></div>
+        <div class="center bold" style="letter-spacing:1px;">PURCHASE RECEIPT / GOODS RECEIVED</div>
+        <div class="line"></div>
+
+        <div class="row small"><span>GRN No:</span><span>{{ grn.grn_number }}</span></div>
+        <div class="row small"><span>Date:</span><span>{{ grn.received_date|date:"d/m/Y" }}</span></div>
+        <div class="row small"><span>Supplier:</span><span>{{ grn.supplier.name|default:"—" }}</span></div>
+        <div class="row small"><span>Warehouse:</span><span>{{ grn.warehouse.name }}</span></div>
+        <div class="row small">
+            <span>Received By:</span>
+            <span>{% if grn.received_by %}{{ grn.received_by.email }}{% else %}—{% endif %}</span>
+        </div>
+
+        <div class="line"></div>
+        <div class="items-row small bold">
+            <span class="name">Item</span>
+            <span class="qty">Qty</span>
+            <span class="cost">Cost</span>
+            <span class="total">Total</span>
+        </div>
+        {% for line in lines %}
+            <div class="items-row small">
+                <span class="name">{{ line.product.name }}</span>
+                <span class="qty">{{ line.quantity|floatformat:"-3" }}</span>
+                <span class="cost">{{ line.unit_cost|floatformat:2 }}</span>
+                <span class="total">{{ line.line_total|floatformat:2 }}</span>
+            </div>
+        {% empty %}
+            <div class="small center">No received items.</div>
+        {% endfor %}
+
+        <div class="line"></div>
+        <div class="row small bold">
+            <span>Total ({{ grn.branch.currency }})</span>
+            <span>{{ total|floatformat:2 }}</span>
+        </div>
+        {% if grn.notes %}<div class="small" style="margin-top:8px;">Notes: {{ grn.notes }}</div>{% endif %}
+        <div class="line"></div>
+        <div class="center small">Received in good order &amp; condition</div>
+        <div style="margin-top:22px;display:flex;justify-content:space-between;" class="small">
+            <span>Delivered By: ______________</span>
+            <span>Received By: ______________</span>
+        </div>
+
+        {% if receipt.footer_text %}
+            <div class="line"></div>
+            <div class="center small">{{ receipt.footer_text }}</div>
+        {% endif %}
+    </div>
+</div>
+</body>
+</html>

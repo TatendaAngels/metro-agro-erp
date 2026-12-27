@@ -95,7 +95,8 @@ class GoodsReceivedNote(models.Model):
         on_delete=models.SET_NULL, related_name="grns",
     )
     supplier = models.ForeignKey(
-        Supplier, on_delete=models.PROTECT, related_name="grns"
+        Supplier, null=True, blank=True,
+        on_delete=models.PROTECT, related_name="grns",
     )
     branch = models.ForeignKey(
         "core.Branch", on_delete=models.PROTECT, related_name="grns"
@@ -116,7 +117,8 @@ class GoodsReceivedNote(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.grn_number} — {self.supplier.name}"
+        supplier_name = self.supplier.name if self.supplier_id else "Unknown supplier"
+        return f"{self.grn_number} — {supplier_name}"
 
 
 class GoodsReceivedNoteLine(models.Model):
