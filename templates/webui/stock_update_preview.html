@@ -1,0 +1,97 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Stock Update Preview — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Stock Update Preview{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:import_export_home' %}" class="btn-ma-ghost btn-ma-sm">Back to Import &amp; Export</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="ma-kpi">
+            <div class="ma-kpi-label">Valid Rows (will ADD to stock)</div>
+            <div class="ma-kpi-value">{{ valid_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="ma-kpi">
+            <div class="ma-kpi-label">Rows With Errors (skipped)</div>
+            <div class="ma-kpi-value">{{ error_count }}</div>
+        </div>
+    </div>
+</div>
+
+{% if error_count > 0 %}
+<div class="ma-card mb-4">
+    <div class="ma-card-header">
+        <h2 class="ma-card-title">Rows That Could Not Be Imported</h2>
+    </div>
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead><tr><th>Row</th><th>Item Code</th><th>Problem</th></tr></thead>
+            <tbody>
+                {% for e in errors %}
+                <tr>
+                    <td class="fw-bold">#{{ e.row }}</td>
+                    <td>{{ e.code|default:"—" }}</td>
+                    <td class="text-danger">{{ e.errors|join:"; " }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="text-muted small mt-2">
+        These rows will be skipped. Fix the file and upload again if you need them included.
+    </div>
+</div>
+{% endif %}
+
+{% if valid_count > 0 %}
+<div class="ma-card">
+    <div class="ma-card-header">
+        <h2 class="ma-card-title">Stock Additions to Apply</h2>
+    </div>
+    <div class="ma-table-wrap mb-3">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Item Code</th>
+                    <th>Product</th>
+                    <th>Current Stock</th>
+                    <th>Adding</th>
+                    <th>New Stock</th>
+                    <th>Cost Price</th>
+                    <th>Batch</th>
+                    <th>Expiry</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in valid_rows %}
+                <tr>
+                    <td class="fw-bold">{{ r.product.sku }}</td>
+                    <td>{{ r.product.name }}</td>
+                    <td>{{ r.current_stock|qty }}</td>
+                    <td class="fw-bold text-success">+{{ r.quantity_added|qty }}</td>
+                    <td class="fw-bold">{{ r.new_stock|qty }}</td>
+                    <td>{{ r.unit_cost|floatformat:2 }}</td>
+                    <td>{{ r.batch_number|default:"—" }}</td>
+                    <td>{{ r.expiry_date|default:"—" }}</td>
+                    <td class="text-muted small">{{ r.note|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <form method="post" action="{% url 'webui:stock_update_confirm' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ma">Confirm — Add Stock ({{ valid_count }} item{{ valid_count|pluralize }})</button>
+        <a href="{% url 'webui:import_export_home' %}" class="btn-ma-ghost">Cancel</a>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

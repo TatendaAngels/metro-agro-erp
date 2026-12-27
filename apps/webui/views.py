@@ -943,3 +943,181 @@ def receive_goods(request):
         "form": form,
         "products": products,
     })
+
+
+@login_required
+def stock_update_import_preview(request):
+    if request.method != "POST" or not request.FILES.get("file"):
+        messages.error(request, "Please choose a CSV or Excel file to upload.")
+        return redirect("webui:import_export_home")
+
+    from zipfile import BadZipFile
+    from xml.etree.ElementTree import ParseError
+
+    from openpyxl.utils.exceptions import InvalidFileException
+
+    uploaded = request.FILES["file"]
+    try:
+        rows = io_services.read_uploaded_rows(uploaded)
+    except (
+        BadZipFile,
+        InvalidFileException,
+        OSError,
+        ParseError,
+        TypeError,
+        UnicodeDecodeError,
+        ValueError,
+    ) as exc:
+        messages.error(request, f"Could not read file: {exc}")
+        return redirect("webui:import_export_home")
+
+    valid_rows, errors = io_services.validate_stock_update_rows(rows)
+    request.session["pending_stock_update"] = [
+        {
+            "product_pk": row["product"].pk,
+            "quantity_added": str(row["quantity_added"]),
+            "unit_cost": str(row["unit_cost"]),
+            "batch_number": row["batch_number"],
+            "expiry_date": row["expiry_date"].isoformat() if row["expiry_date"] else "",
+            "note": row["note"],
+            "current_stock": str(row["current_stock"]),
+            "new_stock": str(row["new_stock"]),
+        }
+        for row in valid_rows
+    ]
+
+    return render(request, "webui/stock_update_preview.html", {
+        "valid_rows": valid_rows,
+        "valid_count": len(valid_rows),
+        "errors": errors,
+        "error_count": len(errors),
+    })
+
+
+@login_required
+def stock_update_import_confirm(request):
+    if request.method != "POST":
+        return redirect("webui:import_export_home")
+
+    pending = request.session.get("pending_stock_update") or []
+    if not pending:
+        messages.warning(request, "Nothing to import.")
+        return redirect("webui:import_export_home")
+    if not isinstance(pending, list):
+        messages.error(request, "The pending stock import is invalid. Upload the file again.")
+        return redirect("webui:import_export_home")
+
+    quantity_field = forms.DecimalField(
+        max_digits=18,
+        decimal_places=3,
+        min_value=Decimal("0.001"),
+    )
+    unit_cost_field = forms.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        min_value=Decimal("0"),
+    )
+    product_id_field = forms.IntegerField(min_value=1)
+    expiry_field = forms.DateField(required=False)
+    hydrated = []
+    invalid_rows = []
+
+    for row_number, row in enumerate(pending, start=1):
+        if not isinstance(row, dict):
+            invalid_rows.append(f"Pending row {row_number} is invalid.")
+            continue
+
+        try:
+            product_id = product_id_field.clean(row.get("product_pk"))
+            quantity = quantity_field.clean(row.get("quantity_added"))
+            unit_cost = unit_cost_field.clean(row.get("unit_cost"))
+            expiry_date = expiry_field.clean(row.get("expiry_date") or "")
+        except ValidationError:
+            invalid_rows.append(
+                f"Pending row {row_number} has invalid quantity, cost, or expiry data."
+            )
+            continue
+
+        product = Product.objects.filter(
+            pk=product_id,
+            status=Product.STATUS_ACTIVE,
+        ).first()
+        if product is None:
+            invalid_rows.append(
+                f"The product for pending row {row_number} is no longer active."
+            )
+            continue
+
+        batch_number = str(row.get("batch_number") or "").strip()
+        if len(batch_number) > 80:
+            invalid_rows.append(f"Pending row {row_number} has an invalid batch number.")
+            continue
+        if product.track_batch and not batch_number:
+            invalid_rows.append(f"Product {product.sku} requires a batch number.")
+            continue
+        if product.track_expiry and not expiry_date:
+            invalid_rows.append(f"Product {product.sku} requires an expiry date.")
+            continue
+
+        hydrated.append({
+            "product": product,
+            "quantity_added": quantity,
+            "unit_cost": unit_cost,
+            "batch_number": batch_number,
+            "expiry_date": expiry_date,
+            "note": str(row.get("note") or "").strip(),
+        })
+
+    if invalid_rows:
+        for error in invalid_rows:
+            messages.error(request, error)
+        messages.error(request, "No stock was imported. Upload and preview the file again.")
+        request.session.pop("pending_stock_update", None)
+        return redirect("webui:import_export_home")
+    if not hydrated:
+        messages.warning(request, "Nothing to import.")
+        request.session.pop("pending_stock_update", None)
+        return redirect("webui:import_export_home")
+
+    try:
+        applied = io_services.import_stock_update_rows(hydrated, request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    except IntegrityError:
+        messages.error(request, "The stock update could not be saved because of a data conflict.")
+    else:
+        request.session.pop("pending_stock_update", None)
+        messages.success(
+            request,
+            f"Stock updated for {applied} item(s). Quantities were added, not overwritten.",
+        )
+
+    return redirect("webui:simple_products")
+
+
+@login_required
+def download_stock_update_template(request):
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(io_services.STOCK_UPDATE_HEADERS)
+    writer.writerow([
+        "SEED-MAIZE-10",
+        "5",
+        "8.00",
+        "",
+        "",
+        "Bought 5 more from supplier",
+    ])
+    response = HttpResponse(output.getvalue(), content_type="text/csv")
+    response["Content-Disposition"] = (
+        'attachment; filename="stock_update_template.csv"'
+    )
+    return response
+
+
+@login_required
+def export_current_stock_csv_view(request):
+    csv_data = io_services.export_current_stock_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="current_stock.csv"'
+    return response

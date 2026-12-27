@@ -1,20 +1,25 @@
 import csv
 from decimal import Decimal
+from datetime import date
 from io import BytesIO, StringIO
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from apps.core.models import Branch, Category, UnitOfMeasure, Warehouse
 from apps.inventory.models import Product, StockMovement
 from apps.webui.io_services import (
+    export_current_stock_csv,
     export_products_csv,
     export_workbook_xlsx,
     import_products_from_valid_rows,
+    import_stock_update_rows,
+    read_uploaded_rows,
     validate_product_rows,
+    validate_stock_update_rows,
 )
 
 
@@ -114,6 +119,103 @@ class ImportExportServiceTests(TestCase):
         self.assertEqual(csv_rows[1][0:2], ["Maize Seed", "SEED-01"])
         self.assertEqual(workbook.sheetnames, ["Products", "Sales", "Stock Movements"])
         self.assertEqual(workbook["Products"]["A2"].value, "Maize Seed")
+
+    def test_stock_update_validation_rejects_non_finite_quantities(self):
+        product = Product.objects.create(
+            name="Maize Seed",
+            sku="SEED-01",
+            category=self.category,
+            unit=self.unit,
+            purchase_price=Decimal("8.00"),
+            stock_on_hand=Decimal("1.250"),
+        )
+
+        valid_rows, errors = validate_stock_update_rows([
+            {
+                "item_code": "seed-01",
+                "quantity_added": "2.5",
+                "unit_cost": "0",
+                "batch_number": "",
+                "expiry_date": "",
+                "note": "",
+            },
+            {
+                "item_code": "SEED-01",
+                "quantity_added": "NaN",
+                "unit_cost": "8",
+                "batch_number": "",
+                "expiry_date": "",
+                "note": "",
+            },
+        ])
+
+        self.assertEqual(len(valid_rows), 1)
+        self.assertEqual(valid_rows[0]["product"].pk, product.pk)
+        self.assertEqual(valid_rows[0]["current_stock"], Decimal("1.250"))
+        self.assertEqual(valid_rows[0]["new_stock"], Decimal("3.750"))
+        self.assertEqual(valid_rows[0]["unit_cost"], Decimal("8.00"))
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(any("finite" in error for error in errors[0]["errors"]))
+
+    def test_stock_update_import_uses_inventory_ledger_and_export_round_trips(self):
+        product = Product.objects.create(
+            name="Maize Seed",
+            sku="SEED-01",
+            category=self.category,
+            unit=self.unit,
+            purchase_price=Decimal("8.00"),
+            stock_on_hand=Decimal("1.000"),
+        )
+        valid_rows, errors = validate_stock_update_rows([{
+            "item_code": "SEED-01",
+            "quantity_added": "2.500",
+            "unit_cost": "",
+            "batch_number": "",
+            "expiry_date": "",
+            "note": "Delivery",
+        }])
+        self.assertFalse(errors)
+
+        applied = import_stock_update_rows(valid_rows, self.user)
+        product.refresh_from_db()
+        movement = StockMovement.objects.get(
+            product=product,
+            reference_type="CSVStockImport",
+        )
+
+        exported = list(csv.reader(StringIO(export_current_stock_csv())))
+        self.assertEqual(applied, 1)
+        self.assertEqual(product.stock_on_hand, Decimal("3.500"))
+        self.assertEqual(movement.warehouse, self.warehouse)
+        self.assertEqual(exported[0], ["item_code", "product_name", "current_stock", "unit"])
+        self.assertEqual(exported[1], ["SEED-01", "Maize Seed", "3.500", "kg"])
+
+    def test_uploaded_rows_support_csv_and_xlsx_dates(self):
+        csv_upload = SimpleUploadedFile(
+            "stock.csv",
+            b"Item_Code,Quantity_Added\nSEED-01,2.5\n",
+            content_type="text/csv",
+        )
+        self.assertEqual(
+            read_uploaded_rows(csv_upload),
+            [{"item_code": "SEED-01", "quantity_added": "2.5"}],
+        )
+
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.append(["item_code", "expiry_date"])
+        worksheet.append(["SEED-01", date(2027, 1, 15)])
+        buffer = BytesIO()
+        workbook.save(buffer)
+        xlsx_upload = SimpleUploadedFile(
+            "stock.xlsx",
+            buffer.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        self.assertEqual(
+            read_uploaded_rows(xlsx_upload),
+            [{"item_code": "SEED-01", "expiry_date": "2027-01-15"}],
+        )
 
     def test_import_export_pages_preview_and_confirm_products(self):
         self.client.force_login(self.user)

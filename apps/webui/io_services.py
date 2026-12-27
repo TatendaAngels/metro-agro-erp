@@ -350,3 +350,266 @@ def export_workbook_xlsx():
     workbook.save(buffer)
     buffer.seek(0)
     return buffer
+
+
+STOCK_UPDATE_HEADERS = [
+    "item_code",
+    "quantity_added",
+    "unit_cost",
+    "batch_number",
+    "expiry_date",
+    "note",
+]
+
+
+def export_current_stock_csv():
+    """Export current products with their item code and stock for re-import."""
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["item_code", "product_name", "current_stock", "unit"])
+    products = Product.objects.select_related("unit").order_by("name")
+    for product in products:
+        writer.writerow([
+            product.sku,
+            product.name,
+            f"{product.stock_on_hand:.3f}",
+            product.unit.code,
+        ])
+    return output.getvalue()
+
+
+def validate_stock_update_rows(rows):
+    """
+    Validate additive stock updates by item code.
+
+    Returns (valid_rows, errors), with source row numbers including the header.
+    """
+    from datetime import datetime
+
+    valid_rows = []
+    errors = []
+    products_by_code = {}
+    ambiguous_codes = set()
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).only("id", "sku", "stock_on_hand", "purchase_price", "track_batch", "track_expiry")
+    for product in products:
+        code = product.sku.strip().lower()
+        if code in products_by_code:
+            ambiguous_codes.add(code)
+        products_by_code[code] = product
+
+    def text(value):
+        return str(value).strip() if value is not None else ""
+
+    def parse_decimal(raw, label, row_errors, *, required, max_digits, decimal_places):
+        if not raw:
+            if required:
+                row_errors.append(f"{label} is required.")
+            return Decimal("0")
+        try:
+            value = Decimal(raw)
+        except (InvalidOperation, ValueError):
+            row_errors.append(f"{label} '{raw}' is not a valid number.")
+            return Decimal("0")
+        if not value.is_finite():
+            row_errors.append(f"{label} must be a finite number.")
+            return Decimal("0")
+
+        exponent = value.as_tuple().exponent
+        decimals = max(-exponent, 0)
+        whole_digits = max(len(value.as_tuple().digits) + exponent, 0)
+        if decimals > decimal_places or whole_digits > max_digits - decimal_places:
+            row_errors.append(
+                f"{label} must fit in {max_digits} digits with at most "
+                f"{decimal_places} decimal places."
+            )
+        return value
+
+    for idx, row in enumerate(rows, start=2):
+        row_errors = []
+        if not isinstance(row, dict):
+            errors.append({
+                "row": idx,
+                "code": "",
+                "errors": ["Row must contain named columns."],
+            })
+            continue
+
+        code_raw = text(row.get("item_code"))
+        qty_raw = text(row.get("quantity_added"))
+        cost_raw = text(row.get("unit_cost"))
+        batch = text(row.get("batch_number"))
+        expiry_raw = text(row.get("expiry_date"))
+        note = text(row.get("note"))
+
+        if not any((code_raw, qty_raw, cost_raw, batch, expiry_raw, note)):
+            continue
+
+        if not code_raw:
+            row_errors.append("Item code is required.")
+        normalized_code = code_raw.lower()
+        product = products_by_code.get(normalized_code) if code_raw else None
+        if code_raw and normalized_code in ambiguous_codes:
+            row_errors.append(f"Item code '{code_raw}' matches multiple products.")
+        elif code_raw and not product:
+            row_errors.append(f"Item code '{code_raw}' not found among active products.")
+
+        quantity = parse_decimal(
+            qty_raw,
+            "quantity_added",
+            row_errors,
+            required=True,
+            max_digits=18,
+            decimal_places=3,
+        )
+        if quantity <= 0:
+            row_errors.append("quantity_added must be greater than 0.")
+
+        unit_cost = parse_decimal(
+            cost_raw,
+            "unit_cost",
+            row_errors,
+            required=False,
+            max_digits=18,
+            decimal_places=6,
+        )
+        if unit_cost < 0:
+            row_errors.append("unit_cost cannot be negative.")
+
+        expiry = None
+        if expiry_raw:
+            for date_format in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+                try:
+                    expiry = datetime.strptime(expiry_raw, date_format).date()
+                    break
+                except ValueError:
+                    continue
+            if expiry is None:
+                row_errors.append(
+                    f"expiry_date '{expiry_raw}' is not a valid date (use YYYY-MM-DD)."
+                )
+
+        if len(batch) > 80:
+            row_errors.append("batch_number must be 80 characters or fewer.")
+        if product and product.track_batch and not batch:
+            row_errors.append(f"Product '{product.sku}' requires a batch_number.")
+        if product and product.track_expiry and not expiry:
+            row_errors.append(f"Product '{product.sku}' requires an expiry_date.")
+
+        current = product.stock_on_hand or Decimal("0") if product else Decimal("0")
+        new_stock = current + quantity
+        if product and not row_errors:
+            stock_errors = []
+            parse_decimal(
+                str(new_stock),
+                "new stock total",
+                stock_errors,
+                required=True,
+                max_digits=18,
+                decimal_places=3,
+            )
+            row_errors.extend(stock_errors)
+
+        if row_errors:
+            errors.append({
+                "row": idx,
+                "code": code_raw,
+                "errors": row_errors,
+            })
+        else:
+            valid_rows.append({
+                "product": product,
+                "quantity_added": quantity,
+                "unit_cost": unit_cost if unit_cost > 0 else product.purchase_price,
+                "batch_number": batch,
+                "expiry_date": expiry,
+                "note": note,
+                "row": idx,
+                "current_stock": current,
+                "new_stock": new_stock,
+            })
+
+    return valid_rows, errors
+
+
+@transaction.atomic
+def import_stock_update_rows(valid_rows, user):
+    """Apply additive stock updates through the inventory receiving service."""
+    from apps.inventory.services import receive_stock
+
+    branch = getattr(user, "default_branch", None)
+    warehouse = (
+        branch.warehouses.filter(is_active=True).first()
+        if branch else None
+    )
+    if not warehouse:
+        raise ValueError("No active warehouse configured for your default branch.")
+
+    applied = 0
+    for row in valid_rows:
+        note = row["note"]
+        receive_stock(
+            product=row["product"],
+            branch=branch,
+            warehouse=warehouse,
+            quantity=row["quantity_added"],
+            unit_cost=row["unit_cost"],
+            movement_type=StockMovement.TYPE_RECEIPT,
+            batch_number=row["batch_number"] or "",
+            expiry_date=row["expiry_date"],
+            reason=f"CSV stock import: {note}".rstrip(),
+            reference_type="CSVStockImport",
+            user=user,
+        )
+        applied += 1
+
+    return applied
+
+
+def read_uploaded_rows(uploaded_file):
+    """Read CSV or XLSX uploads into normalized dictionaries."""
+    filename = (getattr(uploaded_file, "name", "") or "").lower()
+    if filename.endswith(".xlsx"):
+        from datetime import date, datetime
+
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(uploaded_file, read_only=True, data_only=True)
+        try:
+            worksheet = workbook.active
+            rows_iter = worksheet.iter_rows(values_only=True)
+            headers = [
+                str(header).strip().lower() if header is not None else ""
+                for header in next(rows_iter, [])
+            ]
+            result = []
+            for values in rows_iter:
+                row = {}
+                for index, header in enumerate(headers):
+                    if not header:
+                        continue
+                    value = values[index] if index < len(values) else ""
+                    if isinstance(value, (date, datetime)):
+                        row[header] = value.strftime("%Y-%m-%d")
+                    else:
+                        row[header] = "" if value is None else str(value).strip()
+                if any(row.values()):
+                    result.append(row)
+            return result
+        finally:
+            workbook.close()
+
+    decoded = uploaded_file.read().decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(decoded))
+    rows = []
+    for row_number, row in enumerate(reader, start=2):
+        if row.get(None):
+            raise ValueError(f"CSV row {row_number} has more values than the header.")
+        cleaned = {
+            (key or "").strip().lower(): value.strip() if value is not None else ""
+            for key, value in row.items()
+        }
+        if any(cleaned.values()):
+            rows.append(cleaned)
+    return rows
