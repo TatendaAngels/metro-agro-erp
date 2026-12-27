@@ -2,6 +2,7 @@ from django.contrib import admin
 from .models import (
     CashReconciliation, HeldSale, Sale, SaleLine,
     SalePayment, SaleReturn, SaleReturnLine,
+    Quotation, QuotationLine,
 )
 
 
@@ -53,3 +54,16 @@ class SaleReturnAdmin(admin.ModelAdmin):
 class CashReconciliationAdmin(admin.ModelAdmin):
     list_display = ("branch", "cashier", "shift_start", "shift_end", "expected_cash", "counted_cash", "variance")
     list_filter = ("branch",)
+
+
+class QuotationLineInline(admin.TabularInline):
+    model = QuotationLine
+    extra = 0
+
+
+@admin.register(Quotation)
+class QuotationAdmin(admin.ModelAdmin):
+    list_display = ("quote_number", "customer", "branch", "status", "total", "valid_until", "created_at")
+    list_filter = ("status", "branch")
+    search_fields = ("quote_number", "customer__name")
+    inlines = [QuotationLineInline]

@@ -1,0 +1,47 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Quotations — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Quotations{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="text-muted small">Price quotes given to customers</div>
+    <a href="{% url 'webui:simple_quotation_add' %}" class="btn-ma">+ New Quotation</a>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Quote #</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Valid Until</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for q in quotations %}
+                <tr>
+                    <td class="fw-bold">{{ q.quote_number }}</td>
+                    <td>{{ q.customer.name|default:"Walk-in" }}</td>
+                    <td>{{ q.created_at|date:"d M Y" }}</td>
+                    <td>{{ q.valid_until|date:"d M Y"|default:"—" }}</td>
+                    <td class="fw-bold">{{ q.total|money:business.default_currency }}</td>
+                    <td><span class="ma-badge ma-badge-slate">{{ q.get_status_display }}</span></td>
+                    <td style="text-align:right;">
+                        <a href="{% url 'webui:quotation_print' pk=q.pk %}" target="_blank" rel="noopener" class="btn-ma btn-ma-sm">Print Quote</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No quotations yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

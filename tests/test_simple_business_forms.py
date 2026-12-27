@@ -19,12 +19,25 @@ from apps.webui.forms import (
     ReceiveGoodsForm,
     SimpleCustomerForm,
     SimpleExpenseForm,
+    SimpleQuotationForm,
     SimplePurchaseReturnForm,
     SimpleSupplierInvoiceForm,
 )
 
 
 class SimpleBusinessFormsTests(TestCase):
+    def test_quotation_form_accepts_optional_customer(self):
+        branch = Branch.objects.create(name="Main", code="MAIN")
+        form = SimpleQuotationForm(data={
+            "quote_number": "",
+            "branch": branch.pk,
+            "customer": "",
+            "valid_until": "2027-01-31",
+            "notes": "",
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_customer_form_exposes_plain_language_fields(self):
         form = SimpleCustomerForm()
 

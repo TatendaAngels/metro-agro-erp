@@ -1,0 +1,106 @@
+{% extends "base_app.html" %}
+
+{% block title %}New Quotation — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}New Quotation{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_quotations' %}" class="btn-ma-ghost btn-ma-sm">← Back to Quotations</a>
+</div>
+
+<div class="ma-card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <label for="{{ form.quote_number.id_for_label }}" class="form-label small text-muted fw-semibold">Quote Number (optional)</label>
+                {{ form.quote_number }}
+            </div>
+            <div class="col-md-4">
+                <label for="{{ form.customer.id_for_label }}" class="form-label small text-muted fw-semibold">Customer</label>
+                {{ form.customer }}
+            </div>
+            <div class="col-md-4">
+                <label for="{{ form.valid_until.id_for_label }}" class="form-label small text-muted fw-semibold">Valid Until</label>
+                {{ form.valid_until }}
+            </div>
+            <div class="col-md-4">
+                <label for="{{ form.branch.id_for_label }}" class="form-label small text-muted fw-semibold">Branch</label>
+                {{ form.branch }}
+            </div>
+            <div class="col-md-8">
+                <label for="{{ form.notes.id_for_label }}" class="form-label small text-muted fw-semibold">Notes</label>
+                {{ form.notes }}
+            </div>
+        </div>
+
+        <div class="ma-card-header mb-2">
+            <h2 class="ma-card-title">Products Quoted</h2>
+            <button type="button" class="btn-ma-ghost btn-ma-sm" onclick="addLine()">+ Add Product</button>
+        </div>
+
+        <div class="ma-table-wrap">
+            <table class="ma-table" id="lines-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Tax %</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="lines-body">
+                    <tr>
+                        <td>
+                            <select name="line_product[]" class="ma-select">
+                                <option value="">Select product...</option>
+                                {% for p in products %}
+                                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td><input name="line_quantity[]" type="number" step="any" min="0.001" class="ma-input" value="1"></td>
+                        <td><input name="line_price[]" type="number" step="0.01" min="0" class="ma-input"></td>
+                        <td><input name="line_tax[]" type="number" step="0.01" min="0" class="ma-input" value="0"></td>
+                        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()">×</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save Quotation</button>
+            <a href="{% url 'webui:simple_quotations' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<template id="line-template">
+    <tr>
+        <td>
+            <select name="line_product[]" class="ma-select">
+                <option value="">Select product...</option>
+                {% for p in products %}
+                    <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td><input name="line_quantity[]" type="number" step="any" min="0.001" class="ma-input" value="1"></td>
+        <td><input name="line_price[]" type="number" step="0.01" min="0" class="ma-input"></td>
+        <td><input name="line_tax[]" type="number" step="0.01" min="0" class="ma-input" value="0"></td>
+        <td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="this.closest('tr').remove()">×</button></td>
+    </tr>
+</template>
+
+<script>
+function addLine() {
+    document.getElementById("lines-body").insertAdjacentHTML(
+        "beforeend",
+        document.getElementById("line-template").innerHTML
+    );
+}
+</script>
+{% endblock %}

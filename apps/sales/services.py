@@ -237,7 +237,11 @@ def process_sale_return(
         restock: bool = bool(row.get("restock", True))
         if qty <= 0:
             raise ValueError("Return quantity must be positive.")
-        if qty > sale_line.quantity:
+        returned_quantity = sum(
+            (line.quantity for line in sale_line.return_lines.all()),
+            Decimal("0"),
+        )
+        if returned_quantity + qty > sale_line.quantity:
             raise ValueError("Return quantity exceeds sold quantity.")
 
         line_total = _money(sale_line.unit_price * qty)

@@ -274,3 +274,74 @@ class CashReconciliation(models.Model):
 
     def __str__(self):
         return f"Recon {self.branch.code} {self.shift_end:%Y-%m-%d}"
+
+
+class Quotation(models.Model):
+    STATUS_DRAFT = "draft"
+    STATUS_SENT = "sent"
+    STATUS_ACCEPTED = "accepted"
+    STATUS_EXPIRED = "expired"
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_SENT, "Sent to customer"),
+        (STATUS_ACCEPTED, "Accepted"),
+        (STATUS_EXPIRED, "Expired"),
+    ]
+
+    quote_number = models.CharField(max_length=40, unique=True, blank=True)
+    branch = models.ForeignKey(
+        "core.Branch", on_delete=models.PROTECT, related_name="quotations"
+    )
+    customer = models.ForeignKey(
+        "customers.Customer", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="quotations",
+    )
+    valid_until = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT
+    )
+    subtotal = models.DecimalField(
+        max_digits=18, decimal_places=2, default=Decimal("0.00")
+    )
+    tax_total = models.DecimalField(
+        max_digits=18, decimal_places=2, default=Decimal("0.00")
+    )
+    total = models.DecimalField(
+        max_digits=18, decimal_places=2, default=Decimal("0.00")
+    )
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="quotations_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.quote_number or f"Quote #{self.pk}"
+
+
+class QuotationLine(models.Model):
+    quotation = models.ForeignKey(
+        Quotation, on_delete=models.CASCADE, related_name="lines"
+    )
+    product = models.ForeignKey(
+        "inventory.Product", on_delete=models.PROTECT
+    )
+    description = models.CharField(max_length=250, blank=True)
+    quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    unit_price = models.DecimalField(max_digits=18, decimal_places=2)
+    tax_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("0.00")
+    )
+    tax_amount = models.DecimalField(
+        max_digits=18, decimal_places=2, default=Decimal("0.00")
+    )
+    line_total = models.DecimalField(
+        max_digits=18, decimal_places=2, default=Decimal("0.00")
+    )
+
+    def __str__(self):
+        return f"{self.product.sku} x {self.quantity}"

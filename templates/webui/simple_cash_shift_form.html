@@ -1,0 +1,45 @@
+{% extends "base_app.html" %}
+
+{% block title %}Cash Shift Summary — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Cash Shift Summary{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_cash_shifts' %}" class="btn-ma-ghost btn-ma-sm">← Back to Cash Shifts</a>
+</div>
+
+<div class="ma-card" style="max-width:720px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="{{ form.branch.id_for_label }}" class="form-label small text-muted fw-semibold">Branch</label>
+                {{ form.branch }}
+                {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.shift_start.id_for_label }}" class="form-label small text-muted fw-semibold">Shift Start</label>
+                {{ form.shift_start }}
+                {% if form.shift_start.errors %}<div class="text-danger small">{{ form.shift_start.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.opening_float.id_for_label }}" class="form-label small text-muted fw-semibold">Opening Float</label>
+                {{ form.opening_float }}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.counted_cash.id_for_label }}" class="form-label small text-muted fw-semibold">Counted Cash at End</label>
+                {{ form.counted_cash }}
+            </div>
+            <div class="col-md-12">
+                <label for="{{ form.notes.id_for_label }}" class="form-label small text-muted fw-semibold">Notes</label>
+                {{ form.notes }}
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save Shift Summary</button>
+            <a href="{% url 'webui:simple_cash_shifts' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,181 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cash Shift Summary</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0; padding: 0;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .toolbar {
+            background: #0f2318; color: #fff;
+            padding: 12px 18px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .toolbar button {
+            background: #10b981; color: #fff; border: none;
+            padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer;
+            font-size: 13px;
+        }
+        .toolbar button.ghost {
+            background: transparent; border: 1px solid rgba(255,255,255,0.3);
+        }
+        .stage { display: flex; justify-content: center; padding: 24px 12px; }
+        .sheet {
+            background: #fff;
+            width: 210mm;
+            min-height: 280mm;
+            padding: 18mm 16mm;
+            box-shadow: 0 10px 30px rgba(15,23,42,.18);
+            font-size: 13px;
+        }
+        .header {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            border-bottom: 3px solid #1d6b43;
+            padding-bottom: 14px; margin-bottom: 20px;
+        }
+        .brand { display: flex; gap: 12px; align-items: center; }
+        .brand img { height: 52px; }
+        .brand h1 { margin: 0; font-size: 20px; color: #123222; letter-spacing: .4px; }
+        .brand small { display: block; color: #64748b; margin-top: 2px; }
+        .doc-title { text-align: right; }
+        .doc-title h2 { margin: 0; font-size: 22px; color: #123222; letter-spacing: 1px; }
+        .doc-title .num { color: #1d6b43; font-weight: 700; margin-top: 4px; }
+        .meta {
+            display: flex; justify-content: space-between; gap: 24px;
+            margin-bottom: 24px;
+        }
+        .meta h4 {
+            margin: 0 0 6px; font-size: 11px; text-transform: uppercase;
+            letter-spacing: .8px; color: #64748b;
+        }
+        .meta p { margin: 2px 0; }
+        .right { text-align: right; }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        .summary-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px 18px;
+            background: #f8fafc;
+        }
+        .summary-card h5 {
+            margin: 0 0 10px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+            color: #64748b;
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .summary-row:last-child { border-bottom: none; }
+        .summary-row.highlight {
+            font-weight: 800;
+            font-size: 16px;
+            color: #123222;
+            padding-top: 10px;
+        }
+        .signatures {
+            display: flex; justify-content: space-between;
+            margin-top: 60px; gap: 40px;
+        }
+        .sig-line {
+            border-top: 1px solid #0f172a; padding-top: 6px;
+            flex: 1; font-size: 12px;
+        }
+        @media print {
+            body { background: #fff; }
+            .toolbar { display: none !important; }
+            .stage { padding: 0; }
+            .sheet { box-shadow: none; width: 100%; padding: 12mm; }
+        }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <div><strong>Cash Shift Summary</strong></div>
+    <div style="display:flex; gap:8px;">
+        <button onclick="window.print()">🖨 Print / Save as PDF</button>
+        <button class="ghost" onclick="window.close()">Close</button>
+    </div>
+</div>
+
+<div class="stage">
+    <div class="sheet">
+        <div class="header">
+            <div class="brand">
+                <img src="{% static 'img/logo.jpg' %}" alt="">
+                <div>
+                    <h1>{{ biz.business_name|default:"METRO AGRO HARDWARE" }}</h1>
+                    <small>{{ biz.address }}</small>
+                    <small>{% if biz.phone %}Tel: {{ biz.phone }} · {% endif %}{{ biz.email }}</small>
+                </div>
+            </div>
+            <div class="doc-title">
+                <h2>CASH SHIFT SUMMARY</h2>
+                <div class="num">Shift #{{ rec.pk }}</div>
+            </div>
+        </div>
+
+        <div class="meta">
+            <div>
+                <h4>Shift Info</h4>
+                <p><strong>Branch:</strong> {{ rec.branch.name }} ({{ rec.branch.code }})</p>
+                <p><strong>Cashier:</strong> {{ rec.cashier.full_name|default:rec.cashier.email }}</p>
+                <p><strong>Shift Start:</strong> {{ rec.shift_start|date:"d M Y H:i" }}</p>
+                <p><strong>Shift End:</strong> {{ rec.shift_end|date:"d M Y H:i" }}</p>
+            </div>
+            <div class="right">
+                <h4>Summary</h4>
+                <p><strong>Currency:</strong> {{ biz.default_currency }}</p>
+                <p><strong>Generated:</strong> {{ rec.created_at|date:"d M Y H:i" }}</p>
+            </div>
+        </div>
+
+        <div class="summary-grid">
+            <div class="summary-card">
+                <h5>Cash Drawer</h5>
+                <div class="summary-row"><span>Opening Float</span><strong>{{ rec.opening_float|floatformat:2 }}</strong></div>
+                <div class="summary-row"><span>Expected Cash</span><strong>{{ rec.expected_cash|floatformat:2 }}</strong></div>
+                <div class="summary-row"><span>Counted Cash</span><strong>{{ rec.counted_cash|floatformat:2 }}</strong></div>
+                <div class="summary-row highlight"><span>Variance</span><span>{{ rec.variance|floatformat:2 }}</span></div>
+            </div>
+            <div class="summary-card">
+                <h5>Result</h5>
+                {% if rec.variance == 0 %}
+                    <p style="margin:0; color:#065f46; font-weight:700;">Balanced — no cash difference.</p>
+                {% elif rec.variance > 0 %}
+                    <p style="margin:0; color:#065f46; font-weight:700;">Surplus of {{ rec.variance|floatformat:2 }} (more cash than expected).</p>
+                {% else %}
+                    <p style="margin:0; color:#991b1b; font-weight:700;">Shortage of {{ rec.variance|floatformat:2 }} (less cash than expected).</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if rec.notes %}
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:24px;">
+            <strong>Notes:</strong> {{ rec.notes }}
+        </div>
+        {% endif %}
+
+        <div class="signatures">
+            <div class="sig-line">Cashier Signature</div>
+            <div class="sig-line">Supervisor / Manager Signature</div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

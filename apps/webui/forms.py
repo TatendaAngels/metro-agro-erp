@@ -15,6 +15,7 @@ from apps.purchasing.models import (
     Supplier,
     SupplierInvoice,
 )
+from apps.sales.models import CashReconciliation, Quotation, Sale
 
 from .registry import UIModelConfig
 
@@ -800,3 +801,92 @@ class SimplePurchaseReturnForm(forms.ModelForm):
                 "Choose a warehouse that belongs to the selected branch.",
             )
         return cleaned_data
+
+
+class SimpleSaleReturnForm(forms.Form):
+    sale = forms.ModelChoiceField(
+        label="Original Sale",
+        queryset=Sale.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    reason = forms.CharField(
+        label="Reason for Return",
+        widget=forms.Textarea(attrs={"class": "ma-input", "rows": 2}),
+    )
+    refund_method = forms.ChoiceField(
+        label="Refund Method",
+        choices=[
+            ("refund", "Cash / original payment method"),
+            ("credit", "Credit to customer account"),
+        ],
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["sale"].queryset = Sale.objects.filter(
+            status__in=[
+                Sale.STATUS_COMPLETED,
+                Sale.STATUS_PARTIAL_REFUND,
+            ]
+        ).order_by("-created_at")
+
+
+class SimpleQuotationForm(forms.ModelForm):
+    class Meta:
+        model = Quotation
+        fields = ["quote_number", "branch", "customer", "valid_until", "notes"]
+        widgets = {
+            "quote_number": forms.TextInput(attrs={"class": "ma-input"}),
+            "branch": forms.Select(attrs={"class": "ma-select"}),
+            "customer": forms.Select(attrs={"class": "ma-select"}),
+            "valid_until": forms.DateInput({
+                "class": "ma-input",
+                "type": "date",
+            }),
+            "notes": forms.Textarea(attrs={"class": "ma-input", "rows": 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
+        self.fields["customer"].queryset = Customer.objects.filter(
+            is_active=True
+        ).order_by("name")
+        self.fields["customer"].required = False
+
+
+class SimpleCashShiftForm(forms.Form):
+    branch = forms.ModelChoiceField(
+        label="Branch",
+        queryset=Branch.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    opening_float = forms.DecimalField(
+        label="Opening Float (cash in drawer at start)",
+        min_value=Decimal("0"),
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "ma-input", "step": "0.01"}),
+    )
+    counted_cash = forms.DecimalField(
+        label="Counted Cash at End of Shift",
+        min_value=Decimal("0"),
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "ma-input", "step": "0.01"}),
+    )
+    shift_start = forms.DateTimeField(
+        label="Shift Start",
+        widget=forms.DateTimeInput(attrs={
+            "class": "ma-input",
+            "type": "datetime-local",
+        }),
+    )
+    notes = forms.CharField(
+        label="Notes (optional)",
+        required=False,
+        widget=forms.Textarea(attrs={"class": "ma-input", "rows": 2}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch"].queryset = Branch.objects.filter(is_active=True)

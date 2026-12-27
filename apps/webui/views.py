@@ -51,6 +51,18 @@ from apps.purchasing.services import (
     receive_grn,
     record_supplier_payment,
 )
+from apps.sales.models import (
+    CashReconciliation,
+    Quotation,
+    QuotationLine,
+    Sale,
+    SaleLine,
+    SaleReturn,
+)
+from apps.sales.services import (
+    finalise_cash_reconciliation,
+    process_sale_return,
+)
 
 from .forms import (
     AddStockForm,
@@ -64,6 +76,9 @@ from .forms import (
     SimpleSupplierForm,
     SimpleSupplierInvoiceForm,
     SimpleSupplierPaymentForm,
+    SimpleSaleReturnForm,
+    SimpleQuotationForm,
+    SimpleCashShiftForm,
     UnitForm,
     build_model_form,
 )
@@ -1648,4 +1663,335 @@ def purchase_return_print(request, pk):
     return render(request, "webui/print_purchase_return.html", {
         "ret": purchase_return,
         "biz": biz,
+    })
+
+
+@login_required
+def simple_sale_returns(request):
+    returns = SaleReturn.objects.select_related(
+        "original_sale", "processed_by"
+    ).order_by("-created_at")[:200]
+    return render(request, "webui/simple_sale_returns.html", {
+        "returns": returns,
+    })
+
+
+@login_required
+def simple_sale_return_create(request):
+    form = SimpleSaleReturnForm(request.POST or None)
+    sale_id = (
+        request.POST.get("sale")
+        if request.method == "POST"
+        else request.GET.get("sale")
+    )
+    sale = Sale.objects.filter(pk=sale_id).first() if sale_id else None
+
+    if request.method == "POST" and form.is_valid() and sale:
+        sale_line_ids = request.POST.getlist("return_line_id[]")
+        quantities = request.POST.getlist("return_quantity[]")
+        restocks = request.POST.getlist("return_restock[]")
+        lines_payload = []
+        line_errors = []
+
+        for index, sale_line_id in enumerate(sale_line_ids):
+            if not sale_line_id:
+                continue
+            sale_line = SaleLine.objects.filter(
+                pk=sale_line_id,
+                sale=sale,
+            ).first()
+            if not sale_line:
+                line_errors.append("One selected return line is invalid.")
+                continue
+            try:
+                quantity = forms.DecimalField(
+                    max_digits=18,
+                    decimal_places=3,
+                    min_value=Decimal("0.001"),
+                ).clean(
+                    quantities[index] if index < len(quantities) else "0"
+                )
+            except ValidationError as exc:
+                line_errors.append(f"Line {index + 1}: {exc.messages[0]}")
+                continue
+            if quantity <= 0:
+                continue
+            returned_quantity = sum(
+                (
+                    line.quantity
+                    for line in sale_line.return_lines.all()
+                ),
+                Decimal("0"),
+            )
+            if returned_quantity + quantity > sale_line.quantity:
+                line_errors.append(
+                    f"Line {index + 1}: return quantity exceeds the quantity sold."
+                )
+                continue
+            restock = (
+                restocks[index].lower() in ("1", "true", "on", "yes")
+                if index < len(restocks)
+                else True
+            )
+            lines_payload.append({
+                "sale_line": sale_line,
+                "quantity": quantity,
+                "restock": restock,
+            })
+
+        if line_errors:
+            for line_error in line_errors:
+                messages.error(request, line_error)
+        elif not lines_payload:
+            messages.error(request, "Please enter at least one quantity to return.")
+        else:
+            try:
+                sale_return = process_sale_return(
+                    original_sale=sale,
+                    lines=lines_payload,
+                    reason=form.cleaned_data["reason"],
+                    refund_method=form.cleaned_data["refund_method"],
+                    user=request.user,
+                )
+            except (ValueError, IntegrityError) as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(
+                    request,
+                    f"Return {sale_return.return_number} processed.",
+                )
+                return redirect(
+                    "webui:sale_return_print",
+                    pk=sale_return.pk,
+                )
+
+    return render(request, "webui/simple_sale_return_form.html", {
+        "form": form,
+        "sale": sale,
+    })
+
+
+@login_required
+def sale_return_print(request, pk):
+    sale_return = get_object_or_404(
+        SaleReturn.objects.select_related(
+            "original_sale", "processed_by"
+        ).prefetch_related("lines__original_sale_line__product"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    receipt = ReceiptSettings.get_solo()
+    return render(request, "webui/print_credit_note.html", {
+        "ret": sale_return,
+        "biz": biz,
+        "receipt": receipt,
+    })
+
+
+@login_required
+def simple_quotations(request):
+    quotations = Quotation.objects.select_related(
+        "customer", "branch"
+    ).order_by("-created_at")[:200]
+    return render(request, "webui/simple_quotations.html", {
+        "quotations": quotations,
+    })
+
+
+@login_required
+def simple_quotation_create(request):
+    form = SimpleQuotationForm(request.POST or None)
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).order_by("name")
+
+    if request.method == "POST" and form.is_valid():
+        product_ids = request.POST.getlist("line_product[]")
+        quantities = request.POST.getlist("line_quantity[]")
+        prices = request.POST.getlist("line_price[]")
+        taxes = request.POST.getlist("line_tax[]")
+        line_values = (product_ids, quantities, prices, taxes)
+        if len({len(values) for values in line_values}) != 1:
+            messages.error(request, "Each quotation line must include all fields.")
+            return render(request, "webui/simple_quotation_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        lines = []
+        line_errors = []
+        for row_number, (product_id, quantity_text, price_text, tax_text) in enumerate(
+            zip(product_ids, quantities, prices, taxes),
+            start=1,
+        ):
+            if not any((product_id.strip(), quantity_text.strip(), price_text.strip(), tax_text.strip())):
+                continue
+            if not product_id.strip():
+                line_errors.append(f"Line {row_number}: choose a product.")
+                continue
+            try:
+                product_id_value = forms.IntegerField(min_value=1).clean(product_id)
+                quantity = forms.DecimalField(
+                    max_digits=18,
+                    decimal_places=3,
+                    min_value=Decimal("0.001"),
+                ).clean(quantity_text)
+                price = forms.DecimalField(
+                    max_digits=18,
+                    decimal_places=2,
+                    min_value=Decimal("0"),
+                ).clean(price_text)
+                tax_rate = forms.DecimalField(
+                    max_digits=5,
+                    decimal_places=2,
+                    min_value=Decimal("0"),
+                ).clean(tax_text or "0")
+            except ValidationError as exc:
+                line_errors.append(f"Line {row_number}: {exc.messages[0]}")
+                continue
+            product = products.filter(pk=product_id_value).first()
+            if not product:
+                line_errors.append(
+                    f"Line {row_number}: choose an active product."
+                )
+                continue
+            gross = quantity * price
+            tax_amount = gross * tax_rate / Decimal("100")
+            lines.append({
+                "product": product,
+                "quantity": quantity,
+                "unit_price": price,
+                "tax_rate": tax_rate,
+                "tax_amount": tax_amount,
+                "line_total": gross + tax_amount,
+            })
+
+        if line_errors:
+            for line_error in line_errors:
+                messages.error(request, line_error)
+            return render(request, "webui/simple_quotation_form.html", {
+                "form": form,
+                "products": products,
+            })
+        if not lines:
+            messages.error(request, "Add at least one quotation line.")
+            return render(request, "webui/simple_quotation_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        with transaction.atomic():
+            quote = form.save(commit=False)
+            quote.created_by = request.user
+            if not quote.quote_number:
+                today = timezone.localdate().strftime("%Y%m%d")
+                last = Quotation.objects.filter(
+                    quote_number__startswith=f"QT{today}-"
+                ).aggregate(m=Max("quote_number"))["m"]
+                seq = int(last.split("-")[-1]) + 1 if last else 1
+                quote.quote_number = f"QT{today}-{seq:05d}"
+            quote.save()
+            subtotal = sum(
+                (line["quantity"] * line["unit_price"] for line in lines),
+                Decimal("0"),
+            )
+            tax_total = sum(
+                (line["tax_amount"] for line in lines),
+                Decimal("0"),
+            )
+            total = sum(
+                (line["line_total"] for line in lines),
+                Decimal("0"),
+            )
+            QuotationLine.objects.bulk_create([
+                QuotationLine(
+                    quotation=quote,
+                    product=line["product"],
+                    description=line["product"].name,
+                    quantity=line["quantity"],
+                    unit_price=line["unit_price"],
+                    tax_rate=line["tax_rate"],
+                    tax_amount=line["tax_amount"],
+                    line_total=line["line_total"],
+                )
+                for line in lines
+            ])
+            quote.subtotal = subtotal
+            quote.tax_total = tax_total
+            quote.total = total
+            quote.save(update_fields=["subtotal", "tax_total", "total"])
+
+        messages.success(request, f"Quotation {quote.quote_number} saved.")
+        return redirect("webui:simple_quotations")
+
+    return render(request, "webui/simple_quotation_form.html", {
+        "form": form,
+        "products": products,
+    })
+
+
+@login_required
+def quotation_print(request, pk):
+    quote = get_object_or_404(
+        Quotation.objects.select_related(
+            "customer", "branch"
+        ).prefetch_related("lines__product"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    return render(request, "webui/print_quotation.html", {
+        "quote": quote,
+        "biz": biz,
+    })
+
+
+@login_required
+def simple_cash_shifts(request):
+    shifts = CashReconciliation.objects.select_related(
+        "branch", "cashier"
+    ).order_by("-shift_end")[:50]
+    return render(request, "webui/simple_cash_shifts.html", {
+        "shifts": shifts,
+    })
+
+
+@login_required
+def simple_cash_shift_create(request):
+    form = SimpleCashShiftForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            reconciliation = finalise_cash_reconciliation(
+                branch=data["branch"],
+                cashier=request.user,
+                shift_start=data["shift_start"],
+                opening_float=data["opening_float"],
+                counted_cash=data["counted_cash"],
+                notes=data["notes"],
+            )
+        except (ValueError, IntegrityError) as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Cash shift summary saved.")
+            return redirect(
+                "webui:cash_shift_print",
+                pk=reconciliation.pk,
+            )
+    return render(request, "webui/simple_cash_shift_form.html", {
+        "form": form,
+    })
+
+
+@login_required
+def cash_shift_print(request, pk):
+    reconciliation = get_object_or_404(
+        CashReconciliation.objects.select_related("branch", "cashier"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    receipt = ReceiptSettings.get_solo()
+    return render(request, "webui/print_cash_shift.html", {
+        "rec": reconciliation,
+        "biz": biz,
+        "receipt": receipt,
     })

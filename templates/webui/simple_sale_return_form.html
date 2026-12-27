@@ -1,0 +1,77 @@
+{% extends "base_app.html" %}
+
+{% block title %}New Sale Return — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}New Sale Return{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_sale_returns' %}" class="btn-ma-ghost btn-ma-sm">← Back to Returns</a>
+</div>
+
+<div class="ma-card">
+    <form method="post" novalidate id="return-form">
+        {% csrf_token %}
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">Original Sale</label>
+                {{ form.sale }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted fw-semibold">Refund Method</label>
+                {{ form.refund_method }}
+            </div>
+            <div class="col-md-12">
+                <label class="form-label small text-muted fw-semibold">Reason</label>
+                {{ form.reason }}
+            </div>
+        </div>
+
+        {% if sale %}
+        <div class="ma-card-header mb-2">
+            <h2 class="ma-card-title">Lines in Sale {{ sale.sale_number }}</h2>
+        </div>
+        <div class="ma-table-wrap mb-3">
+            <table class="ma-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Sold Qty</th>
+                        <th>Unit Price</th>
+                        <th>Return Qty</th>
+                        <th>Restock?</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line in sale.lines.all %}
+                    <tr>
+                        <td>{{ line.product.name }}</td>
+                        <td>{{ line.quantity|floatformat:"-3" }}</td>
+                        <td>{{ line.unit_price|floatformat:2 }}</td>
+                        <td>
+                            <input type="hidden" name="return_line_id[]" value="{{ line.pk }}">
+                            <input type="number" name="return_quantity[]" step="any" min="0" max="{{ line.quantity }}" class="ma-input" value="0">
+                        </td>
+                        <td>
+                            <input type="checkbox" name="return_restock[]" value="1" checked>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Process Return</button>
+            <a href="{% url 'webui:simple_sale_returns' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+        {% else %}
+        <div class="alert alert-info mb-0">
+            Choose a sale above and click <strong>Load Sale Lines</strong> to see items you can return.
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Load Sale Lines</button>
+            <a href="{% url 'webui:simple_sale_returns' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}
