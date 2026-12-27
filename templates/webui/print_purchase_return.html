@@ -1,0 +1,103 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Return {{ ret.return_number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; font-family: Inter, -apple-system, "Segoe UI", sans-serif; background: #e2e8f0; color: #0f172a; }
+        .toolbar { background: #0f2318; color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .toolbar-actions { display: flex; gap: 8px; }
+        .toolbar button { background: #10b981; color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+        .toolbar button.ghost { background: transparent; border: 1px solid rgba(255,255,255,.3); }
+        .stage { display: flex; justify-content: center; padding: 24px 12px; }
+        .sheet { background: #fff; width: 210mm; padding: 18mm 16mm; box-shadow: 0 10px 30px rgba(15,23,42,.18); font-size: 13px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #1d6b43; padding-bottom: 12px; margin-bottom: 18px; gap: 16px; }
+        .brand { display: flex; gap: 12px; align-items: center; }
+        .brand img { height: 52px; }
+        .brand h1 { margin: 0; font-size: 20px; color: #123222; }
+        .brand small { color: #64748b; display: block; }
+        .doc-title h2 { margin: 0; font-size: 22px; color: #123222; letter-spacing: 1px; }
+        .doc-title .num { color: #1d6b43; font-weight: 700; }
+        .meta p { margin: 8px 0; }
+        table { width: 100%; border-collapse: collapse; margin: 18px 0; }
+        thead th { background: #f1f5f9; text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 2px solid #cbd5e1; }
+        tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+        .right { text-align: right; }
+        .totals { width: 320px; max-width: 100%; margin-left: auto; }
+        .totals .row { display: flex; justify-content: space-between; padding: 6px 0; }
+        .totals .grand { font-weight: 800; font-size: 16px; border-top: 2px solid #0f172a; padding-top: 8px; }
+        @media print {
+            @page { size: A4; margin: 12mm; }
+            body { background: #fff; }
+            .toolbar { display: none !important; }
+            .stage { padding: 0; }
+            .sheet { box-shadow: none; width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <strong>Purchase Return {{ ret.return_number }}</strong>
+    <div class="toolbar-actions">
+        <button type="button" onclick="window.print()">Print</button>
+        <button type="button" class="ghost" onclick="window.close()">Close</button>
+    </div>
+</div>
+<div class="stage">
+    <div class="sheet">
+        <div class="header">
+            <div class="brand">
+                <img src="{% static 'img/logo.jpg' %}" alt="">
+                <div>
+                    <h1>{{ biz.business_name|default:"METRO AGRO HARDWARE" }}</h1>
+                    {% if biz.address %}<small>{{ biz.address }}</small>{% endif %}
+                </div>
+            </div>
+            <div class="doc-title">
+                <h2>PURCHASE RETURN / DEBIT NOTE</h2>
+                <div class="num">{{ ret.return_number }}</div>
+            </div>
+        </div>
+        <div class="meta">
+            <p><strong>Supplier:</strong> {{ ret.supplier.name }}</p>
+            <p><strong>GRN:</strong> {{ ret.grn.grn_number|default:"—" }}</p>
+            <p><strong>Date:</strong> {{ ret.return_date|date:"d M Y" }}</p>
+            <p><strong>Reason:</strong> {{ ret.reason }}</p>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th class="right">Cost</th>
+                    <th class="right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in ret.lines.all %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ line.product.name }}</td>
+                    <td>{{ line.quantity|floatformat:"-3" }}</td>
+                    <td class="right">{{ line.unit_cost|floatformat:2 }}</td>
+                    <td class="right">{{ line.line_total|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted">No items on this return.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="totals">
+            <div class="row grand">
+                <span>Total Return ({{ ret.branch.currency }})</span>
+                <span>{{ ret.total|floatformat:2 }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

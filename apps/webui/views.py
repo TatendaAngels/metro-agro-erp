@@ -37,8 +37,18 @@ from apps.purchasing.models import (
     GoodsReceivedNote,
     GoodsReceivedNoteLine,
     PurchaseOrder,
+    PurchaseReturn,
+    PurchaseReturnLine,
+    Supplier,
+    SupplierInvoice,
+    SupplierPayment,
 )
-from apps.purchasing.services import ReceivingError, receive_grn
+from apps.purchasing.services import (
+    ReceivingError,
+    process_purchase_return,
+    receive_grn,
+    record_supplier_payment,
+)
 
 from .forms import (
     AddStockForm,
@@ -46,7 +56,12 @@ from .forms import (
     ReceiveGoodsForm,
     SimpleCustomerForm,
     SimpleExpenseForm,
+    SimplePurchaseOrderForm,
+    SimplePurchaseReturnForm,
     SimpleProductForm,
+    SimpleSupplierForm,
+    SimpleSupplierInvoiceForm,
+    SimpleSupplierPaymentForm,
     UnitForm,
     build_model_form,
 )
@@ -1121,3 +1136,263 @@ def export_current_stock_csv_view(request):
     response = HttpResponse(csv_data, content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="current_stock.csv"'
     return response
+
+
+@login_required
+def simple_suppliers(request):
+    q = (request.GET.get("q") or "").strip()
+    qs = Supplier.objects.all().order_by("name")
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(phone__icontains=q))
+    return render(request, "webui/simple_suppliers.html", {
+        "suppliers": qs[:200],
+        "q": q,
+        "total": qs.count(),
+    })
+
+
+@login_required
+def simple_supplier_create(request):
+    form = SimpleSupplierForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Supplier saved.")
+        return redirect("webui:simple_suppliers")
+    return render(request, "webui/simple_supplier_form.html", {
+        "form": form,
+        "is_edit": False,
+    })
+
+
+@login_required
+def simple_supplier_edit(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    form = SimpleSupplierForm(request.POST or None, instance=supplier)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Supplier updated.")
+        return redirect("webui:simple_suppliers")
+    return render(request, "webui/simple_supplier_form.html", {
+        "form": form,
+        "supplier": supplier,
+        "is_edit": True,
+    })
+
+
+@login_required
+def simple_purchase_order_create(request):
+    form = SimplePurchaseOrderForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        po = form.save(commit=False)
+        po.created_by = request.user
+        po.status = PurchaseOrder.STATUS_DRAFT
+        po.save()
+        messages.success(request, f"Purchase Order {po.po_number} created.")
+        return redirect("webui:simple_purchase_orders")
+    return render(request, "webui/simple_purchase_order_form.html", {
+        "form": form,
+    })
+
+
+@login_required
+def simple_supplier_invoices(request):
+    invoices = SupplierInvoice.objects.select_related(
+        "supplier", "grn"
+    ).order_by("-invoice_date")[:200]
+    return render(request, "webui/simple_supplier_invoices.html", {
+        "invoices": invoices,
+    })
+
+
+@login_required
+def simple_supplier_invoice_create(request):
+    form = SimpleSupplierInvoiceForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        invoice = form.save()
+        messages.success(
+            request,
+            f"Supplier Invoice {invoice.invoice_number} saved.",
+        )
+        return redirect("webui:simple_supplier_invoices")
+    return render(request, "webui/simple_supplier_invoice_form.html", {
+        "form": form,
+    })
+
+
+@login_required
+def simple_supplier_payment_create(request):
+    form = SimpleSupplierPaymentForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            record_supplier_payment(
+                supplier=data["supplier"],
+                amount=data["amount"],
+                method=data["method"],
+                reference=data.get("reference", ""),
+                payment_date=data["payment_date"],
+                notes=data.get("notes", ""),
+                user=request.user,
+            )
+        except ValueError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, "Supplier payment recorded.")
+            return redirect("webui:simple_supplier_invoices")
+    return render(request, "webui/simple_supplier_payment_form.html", {
+        "form": form,
+    })
+
+
+@login_required
+def simple_purchase_returns(request):
+    returns = PurchaseReturn.objects.select_related(
+        "supplier", "grn"
+    ).order_by("-created_at")[:200]
+    return render(request, "webui/simple_purchase_returns.html", {
+        "returns": returns,
+    })
+
+
+@login_required
+def simple_purchase_return_create(request):
+    form = SimplePurchaseReturnForm(request.POST or None)
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).order_by("name")
+
+    if request.method == "POST" and form.is_valid():
+        product_ids = request.POST.getlist("line_product[]")
+        quantities = request.POST.getlist("line_quantity[]")
+        unit_costs = request.POST.getlist("line_unit_cost[]")
+        if len({len(product_ids), len(quantities), len(unit_costs)}) != 1:
+            messages.error(request, "Each return line must include a product, quantity, and cost.")
+            return render(request, "webui/simple_purchase_return_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        product_id_field = forms.IntegerField(min_value=1)
+        quantity_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=3,
+            min_value=Decimal("0.001"),
+        )
+        unit_cost_field = forms.DecimalField(
+            max_digits=18,
+            decimal_places=6,
+            min_value=Decimal("0"),
+        )
+        lines = []
+        line_errors = []
+
+        for row_number, (product_id_raw, quantity_raw, cost_raw) in enumerate(
+            zip(product_ids, quantities, unit_costs),
+            start=1,
+        ):
+            if not any((product_id_raw.strip(), quantity_raw.strip(), cost_raw.strip())):
+                continue
+            try:
+                product_id = product_id_field.clean(product_id_raw)
+                quantity = quantity_field.clean(quantity_raw)
+                unit_cost = unit_cost_field.clean(cost_raw or "0")
+            except ValidationError as exc:
+                line_errors.append(f"Line {row_number}: {exc.messages[0]}")
+                continue
+
+            product = products.filter(pk=product_id).first()
+            if product is None:
+                line_errors.append(f"Line {row_number}: choose an active product.")
+                continue
+            lines.append({
+                "product": product,
+                "quantity": quantity,
+                "unit_cost": unit_cost,
+            })
+
+        for line_error in line_errors:
+            messages.error(request, line_error)
+        if line_errors:
+            return render(request, "webui/simple_purchase_return_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        if not lines:
+            messages.error(request, "Add at least one product line to process the return.")
+            return render(request, "webui/simple_purchase_return_form.html", {
+                "form": form,
+                "products": products,
+            })
+
+        try:
+            with transaction.atomic():
+                purchase_return = form.save(commit=False)
+                purchase_return.processed_by = request.user
+                purchase_return.save()
+                PurchaseReturnLine.objects.bulk_create([
+                    PurchaseReturnLine(
+                        purchase_return=purchase_return,
+                        product=line["product"],
+                        quantity=line["quantity"],
+                        unit_cost=line["unit_cost"],
+                    )
+                    for line in lines
+                ])
+                process_purchase_return(purchase_return, user=request.user)
+        except (InsufficientStockError, ValueError) as exc:
+            messages.error(request, str(exc))
+        except IntegrityError:
+            messages.error(request, "The purchase return could not be saved because of a data conflict.")
+        else:
+            messages.success(
+                request,
+                f"Purchase return {purchase_return.return_number} processed.",
+            )
+            return redirect("webui:simple_purchase_returns")
+
+    return render(request, "webui/simple_purchase_return_form.html", {
+        "form": form,
+        "products": products,
+    })
+
+
+@login_required
+def supplier_invoice_print(request, pk):
+    invoice = get_object_or_404(
+        SupplierInvoice.objects.select_related("supplier", "grn"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    return render(request, "webui/print_supplier_invoice.html", {
+        "inv": invoice,
+        "biz": biz,
+    })
+
+
+@login_required
+def supplier_payment_print(request, pk):
+    payment = get_object_or_404(
+        SupplierPayment.objects.select_related("supplier"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    return render(request, "webui/print_payment_voucher.html", {
+        "payment": payment,
+        "biz": biz,
+    })
+
+
+@login_required
+def purchase_return_print(request, pk):
+    purchase_return = get_object_or_404(
+        PurchaseReturn.objects.select_related(
+            "supplier", "grn"
+        ).prefetch_related("lines__product"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    return render(request, "webui/print_purchase_return.html", {
+        "ret": purchase_return,
+        "biz": biz,
+    })

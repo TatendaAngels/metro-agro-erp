@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from django import forms
 from django.forms import modelform_factory
@@ -7,7 +8,13 @@ from apps.accounting.models import Account, Expense
 from apps.core.models import Branch, UnitOfMeasure, Warehouse
 from apps.customers.models import Customer
 from apps.inventory.models import Product
-from apps.purchasing.models import Supplier
+from apps.purchasing.models import (
+    GoodsReceivedNote,
+    PurchaseOrder,
+    PurchaseReturn,
+    Supplier,
+    SupplierInvoice,
+)
 
 from .registry import UIModelConfig
 
@@ -523,6 +530,241 @@ class ReceiveGoodsForm(forms.Form):
         cleaned_data = super().clean()
         branch = cleaned_data.get("branch")
         warehouse = cleaned_data.get("warehouse")
+        if branch and warehouse and warehouse.branch_id != branch.pk:
+            self.add_error(
+                "warehouse",
+                "Choose a warehouse that belongs to the selected branch.",
+            )
+        return cleaned_data
+
+
+class SimpleSupplierForm(forms.ModelForm):
+    class Meta:
+        model = Supplier
+        fields = [
+            "name", "contact_person", "phone", "email", "address",
+            "tax_number", "payment_terms_days", "is_active",
+        ]
+        labels = {
+            "name": "Supplier Name",
+            "contact_person": "Contact Person (optional)",
+            "phone": "Phone Number",
+            "email": "Email (optional)",
+            "address": "Address (optional)",
+            "tax_number": "Tax / VAT Number (optional)",
+            "payment_terms_days": "Payment Terms (days)",
+            "is_active": "Active",
+        }
+        widgets = {
+            "name": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "e.g. Seed Co"
+            }),
+            "contact_person": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "Optional"
+            }),
+            "phone": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "e.g. 0771234567"
+            }),
+            "email": forms.EmailInput(attrs={
+                "class": "ma-input", "placeholder": "Optional"
+            }),
+            "address": forms.Textarea(attrs={
+                "class": "ma-input", "rows": 2, "placeholder": "Optional"
+            }),
+            "tax_number": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "Optional"
+            }),
+            "payment_terms_days": forms.NumberInput(attrs={
+                "class": "ma-input", "min": "0"
+            }),
+        }
+
+
+class SimplePurchaseOrderForm(forms.ModelForm):
+    class Meta:
+        model = PurchaseOrder
+        fields = ["po_number", "supplier", "branch", "expected_date", "notes"]
+        labels = {
+            "po_number": "PO Number",
+            "supplier": "Supplier",
+            "branch": "Branch",
+            "expected_date": "Expected Delivery Date (optional)",
+            "notes": "Notes (optional)",
+        }
+        widgets = {
+            "po_number": forms.TextInput(attrs={"class": "ma-input"}),
+            "supplier": forms.Select(attrs={"class": "ma-select"}),
+            "branch": forms.Select(attrs={"class": "ma-select"}),
+            "expected_date": forms.DateInput(attrs={
+                "class": "ma-input", "type": "date"
+            }),
+            "notes": forms.Textarea(attrs={"class": "ma-input", "rows": 2}),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.filter(
+            is_active=True
+        ).order_by("name")
+        self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
+        branch = getattr(user, "default_branch", None) if user else None
+        if branch:
+            self.fields["branch"].initial = branch.pk
+
+
+class SimpleSupplierInvoiceForm(forms.ModelForm):
+    class Meta:
+        model = SupplierInvoice
+        fields = [
+            "supplier", "grn", "invoice_number", "invoice_date", "due_date",
+            "subtotal", "tax", "total",
+        ]
+        labels = {
+            "supplier": "Supplier",
+            "grn": "Linked GRN (optional)",
+            "invoice_number": "Invoice Number",
+            "invoice_date": "Invoice Date",
+            "due_date": "Due Date (optional)",
+            "subtotal": "Subtotal",
+            "tax": "Tax",
+            "total": "Total Amount",
+        }
+        widgets = {
+            "supplier": forms.Select(attrs={"class": "ma-select"}),
+            "grn": forms.Select(attrs={"class": "ma-select"}),
+            "invoice_number": forms.TextInput(attrs={"class": "ma-input"}),
+            "invoice_date": forms.DateInput(attrs={
+                "class": "ma-input", "type": "date"
+            }),
+            "due_date": forms.DateInput(attrs={
+                "class": "ma-input", "type": "date"
+            }),
+            "subtotal": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.01", "min": "0"
+            }),
+            "tax": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.01", "min": "0"
+            }),
+            "total": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.01", "min": "0"
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.filter(
+            is_active=True
+        ).order_by("name")
+        self.fields["grn"].queryset = GoodsReceivedNote.objects.select_related(
+            "supplier"
+        ).order_by("-created_at")
+        self.fields["grn"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        supplier = cleaned_data.get("supplier")
+        grn = cleaned_data.get("grn")
+        if supplier and grn and grn.supplier_id != supplier.pk:
+            self.add_error(
+                "grn",
+                "Choose a GRN received from the selected supplier.",
+            )
+        return cleaned_data
+
+
+class SimpleSupplierPaymentForm(forms.Form):
+    supplier = forms.ModelChoiceField(
+        label="Supplier",
+        queryset=Supplier.objects.none(),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    amount = forms.DecimalField(
+        label="Amount Paid",
+        min_value=Decimal("0.01"),
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={
+            "class": "ma-input", "step": "0.01", "min": "0.01"
+        }),
+    )
+    method = forms.ChoiceField(
+        label="Paid By",
+        choices=[
+            ("cash", "Cash"),
+            ("bank", "Bank Transfer"),
+            ("ecocash", "EcoCash"),
+        ],
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+    reference = forms.CharField(
+        label="Receipt / Reference (optional)",
+        required=False,
+        max_length=80,
+        widget=forms.TextInput(attrs={"class": "ma-input"}),
+    )
+    payment_date = forms.DateField(
+        label="Payment Date",
+        widget=forms.DateInput(attrs={"class": "ma-input", "type": "date"}),
+    )
+    notes = forms.CharField(
+        label="Notes (optional)",
+        required=False,
+        widget=forms.TextInput(attrs={"class": "ma-input"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        from django.utils import timezone
+
+        super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.filter(
+            is_active=True
+        ).order_by("name")
+        self.fields["payment_date"].initial = timezone.localdate()
+
+
+class SimplePurchaseReturnForm(forms.ModelForm):
+    class Meta:
+        model = PurchaseReturn
+        fields = [
+            "supplier", "grn", "branch", "warehouse", "return_number",
+            "reason", "return_date",
+        ]
+        widgets = {
+            "supplier": forms.Select(attrs={"class": "ma-select"}),
+            "grn": forms.Select(attrs={"class": "ma-select"}),
+            "branch": forms.Select(attrs={"class": "ma-select"}),
+            "warehouse": forms.Select(attrs={"class": "ma-select"}),
+            "return_number": forms.TextInput(attrs={"class": "ma-input"}),
+            "reason": forms.Textarea(attrs={"class": "ma-input", "rows": 2}),
+            "return_date": forms.DateInput(attrs={
+                "class": "ma-input", "type": "date"
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.filter(
+            is_active=True
+        ).order_by("name")
+        self.fields["grn"].queryset = GoodsReceivedNote.objects.order_by(
+            "-created_at"
+        )
+        self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
+        self.fields["warehouse"].queryset = Warehouse.objects.filter(
+            is_active=True
+        )
+        self.fields["grn"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        supplier = cleaned_data.get("supplier")
+        grn = cleaned_data.get("grn")
+        branch = cleaned_data.get("branch")
+        warehouse = cleaned_data.get("warehouse")
+        if supplier and grn and grn.supplier_id != supplier.pk:
+            self.add_error(
+                "grn",
+                "Choose a GRN received from the selected supplier.",
+            )
         if branch and warehouse and warehouse.branch_id != branch.pk:
             self.add_error(
                 "warehouse",

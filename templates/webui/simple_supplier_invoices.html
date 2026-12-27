@@ -1,0 +1,48 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Supplier Invoices — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Supplier Invoices{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div class="text-muted small">Invoices received from suppliers</div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'webui:simple_supplier_payment_add' %}" class="btn-ma-ghost btn-ma-sm">+ Record Payment</a>
+        <a href="{% url 'webui:simple_supplier_invoice_add' %}" class="btn-ma">+ Add Invoice</a>
+    </div>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Invoice</th>
+                    <th>Supplier</th>
+                    <th>Date</th>
+                    <th>Total</th>
+                    <th>Paid</th>
+                    <th>Balance</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for invoice in invoices %}
+                <tr>
+                    <td class="fw-bold">{{ invoice.invoice_number }}</td>
+                    <td>{{ invoice.supplier.name }}</td>
+                    <td>{{ invoice.invoice_date|date:"d M Y" }}</td>
+                    <td>{{ invoice.total|money:business.default_currency }}</td>
+                    <td>{{ invoice.paid_amount|money:business.default_currency }}</td>
+                    <td class="fw-bold">{{ invoice.balance|money:business.default_currency }}</td>
+                    <td><span class="ma-badge ma-badge-slate">{{ invoice.get_status_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No supplier invoices yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base_app.html" %}
+
+{% block title %}New Purchase Order — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}New Purchase Order{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_purchase_orders' %}" class="btn-ma-ghost btn-ma-sm">Back to Purchase Orders</a>
+</div>
+<div class="ma-card" style="max-width:760px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="{{ form.po_number.id_for_label }}" class="form-label small text-muted fw-semibold">PO Number</label>
+                {{ form.po_number }}
+                {% if form.po_number.errors %}<div class="text-danger small">{{ form.po_number.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.supplier.id_for_label }}" class="form-label small text-muted fw-semibold">Supplier</label>
+                {{ form.supplier }}
+                {% if form.supplier.errors %}<div class="text-danger small">{{ form.supplier.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.branch.id_for_label }}" class="form-label small text-muted fw-semibold">Branch</label>
+                {{ form.branch }}
+                {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.expected_date.id_for_label }}" class="form-label small text-muted fw-semibold">Expected Delivery Date</label>
+                {{ form.expected_date }}
+                {% if form.expected_date.errors %}<div class="text-danger small">{{ form.expected_date.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-12">
+                <label for="{{ form.notes.id_for_label }}" class="form-label small text-muted fw-semibold">Notes</label>
+                {{ form.notes }}
+                {% if form.notes.errors %}<div class="text-danger small">{{ form.notes.errors|striptags }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save PO</button>
+            <a href="{% url 'webui:simple_purchase_orders' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

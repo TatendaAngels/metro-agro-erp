@@ -276,5 +276,9 @@ class PurchaseReturnLine(models.Model):
     )
     batch_number = models.CharField(max_length=80, blank=True)
 
+    @property
+    def line_total(self) -> Decimal:
+        return self.quantity * self.unit_cost
+
     def __str__(self):
         return f"{self.product.sku} x {self.quantity}"

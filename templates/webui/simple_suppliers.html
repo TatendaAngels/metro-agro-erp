@@ -1,0 +1,56 @@
+{% extends "base_app.html" %}
+
+{% block title %}Suppliers — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Suppliers{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div class="text-muted small">{{ total }} supplier{{ total|pluralize }}</div>
+    <div class="d-flex gap-2 align-items-center">
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="q" value="{{ q }}" class="ma-input" placeholder="Search supplier..." style="min-width:220px;">
+            <button class="btn-ma-ghost btn-ma-sm" type="submit">Search</button>
+        </form>
+        <a href="{% url 'webui:simple_supplier_add' %}" class="btn-ma">+ Add Supplier</a>
+    </div>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Contact</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Active</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for supplier in suppliers %}
+                <tr>
+                    <td class="fw-bold">{{ supplier.name }}</td>
+                    <td>{{ supplier.contact_person|default:"—" }}</td>
+                    <td>{{ supplier.phone|default:"—" }}</td>
+                    <td>{{ supplier.email|default:"—" }}</td>
+                    <td>
+                        {% if supplier.is_active %}
+                            <span class="ma-badge ma-badge-green">Active</span>
+                        {% else %}
+                            <span class="ma-badge ma-badge-slate">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:right;">
+                        <a href="{% url 'webui:simple_supplier_edit' pk=supplier.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No suppliers yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

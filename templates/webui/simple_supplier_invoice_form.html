@@ -1,0 +1,62 @@
+{% extends "base_app.html" %}
+
+{% block title %}New Supplier Invoice — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}New Supplier Invoice{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'webui:simple_supplier_invoices' %}" class="btn-ma-ghost btn-ma-sm">Back to Supplier Invoices</a>
+</div>
+<div class="ma-card" style="max-width:800px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="{{ form.supplier.id_for_label }}" class="form-label small text-muted fw-semibold">Supplier</label>
+                {{ form.supplier }}
+                {% if form.supplier.errors %}<div class="text-danger small">{{ form.supplier.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.grn.id_for_label }}" class="form-label small text-muted fw-semibold">Linked GRN (optional)</label>
+                {{ form.grn }}
+                {% if form.grn.errors %}<div class="text-danger small">{{ form.grn.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.invoice_number.id_for_label }}" class="form-label small text-muted fw-semibold">Invoice Number</label>
+                {{ form.invoice_number }}
+                {% if form.invoice_number.errors %}<div class="text-danger small">{{ form.invoice_number.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.invoice_date.id_for_label }}" class="form-label small text-muted fw-semibold">Invoice Date</label>
+                {{ form.invoice_date }}
+                {% if form.invoice_date.errors %}<div class="text-danger small">{{ form.invoice_date.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.due_date.id_for_label }}" class="form-label small text-muted fw-semibold">Due Date</label>
+                {{ form.due_date }}
+                {% if form.due_date.errors %}<div class="text-danger small">{{ form.due_date.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.subtotal.id_for_label }}" class="form-label small text-muted fw-semibold">Subtotal</label>
+                {{ form.subtotal }}
+                {% if form.subtotal.errors %}<div class="text-danger small">{{ form.subtotal.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.tax.id_for_label }}" class="form-label small text-muted fw-semibold">Tax</label>
+                {{ form.tax }}
+                {% if form.tax.errors %}<div class="text-danger small">{{ form.tax.errors|striptags }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.total.id_for_label }}" class="form-label small text-muted fw-semibold">Total Amount</label>
+                {{ form.total }}
+                {% if form.total.errors %}<div class="text-danger small">{{ form.total.errors|striptags }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save Invoice</button>
+            <a href="{% url 'webui:simple_supplier_invoices' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice {{ inv.invoice_number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; font-family: Inter, -apple-system, "Segoe UI", sans-serif; background: #e2e8f0; color: #0f172a; }
+        .toolbar { background: #0f2318; color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .toolbar-actions { display: flex; gap: 8px; }
+        .toolbar button { background: #10b981; color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+        .toolbar button.ghost { background: transparent; border: 1px solid rgba(255,255,255,.3); }
+        .stage { display: flex; justify-content: center; padding: 24px 12px; }
+        .sheet { background: #fff; width: 210mm; min-height: 280mm; padding: 18mm 16mm; box-shadow: 0 10px 30px rgba(15,23,42,.18); font-size: 13px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1d6b43; padding-bottom: 12px; margin-bottom: 18px; gap: 16px; }
+        .brand { display: flex; gap: 12px; align-items: center; }
+        .brand img { height: 52px; }
+        .brand h1 { margin: 0; font-size: 20px; color: #123222; }
+        .brand small { color: #64748b; display: block; }
+        .doc-title { text-align: right; }
+        .doc-title h2 { margin: 0; font-size: 22px; color: #123222; letter-spacing: 1px; }
+        .doc-title .num { color: #1d6b43; font-weight: 700; }
+        .meta { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+        .meta h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: #64748b; }
+        .meta p { margin: 6px 0; }
+        .totals { width: 320px; max-width: 100%; margin-left: auto; }
+        .totals .row { display: flex; justify-content: space-between; padding: 6px 0; }
+        .totals .grand { font-weight: 800; font-size: 16px; border-top: 2px solid #0f172a; padding-top: 8px; }
+        @media print {
+            @page { size: A4; margin: 12mm; }
+            body { background: #fff; }
+            .toolbar { display: none !important; }
+            .stage { padding: 0; }
+            .sheet { box-shadow: none; width: 100%; min-height: 0; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <strong>Supplier Invoice {{ inv.invoice_number }}</strong>
+    <div class="toolbar-actions">
+        <button type="button" onclick="window.print()">Print / Save as PDF</button>
+        <button type="button" class="ghost" onclick="window.close()">Close</button>
+    </div>
+</div>
+<div class="stage">
+    <div class="sheet">
+        <div class="header">
+            <div class="brand">
+                <img src="{% static 'img/logo.jpg' %}" alt="">
+                <div>
+                    <h1>{{ biz.business_name|default:"METRO AGRO HARDWARE" }}</h1>
+                    {% if biz.address %}<small>{{ biz.address }}</small>{% endif %}
+                    <small>{% if biz.phone %}Tel: {{ biz.phone }} · {% endif %}{{ biz.email }}</small>
+                </div>
+            </div>
+            <div class="doc-title">
+                <h2>SUPPLIER INVOICE</h2>
+                <div class="num">{{ inv.invoice_number }}</div>
+            </div>
+        </div>
+        <div class="meta">
+            <div>
+                <h3>Supplier</h3>
+                <p><strong>{{ inv.supplier.name }}</strong></p>
+                {% if inv.supplier.phone %}<p>{{ inv.supplier.phone }}</p>{% endif %}
+                {% if inv.supplier.email %}<p>{{ inv.supplier.email }}</p>{% endif %}
+            </div>
+            <div>
+                <h3>Details</h3>
+                <p><strong>Invoice Date:</strong> {{ inv.invoice_date|date:"d M Y" }}</p>
+                {% if inv.due_date %}<p><strong>Due Date:</strong> {{ inv.due_date|date:"d M Y" }}</p>{% endif %}
+                <p><strong>Status:</strong> {{ inv.get_status_display }}</p>
+                {% if inv.grn %}<p><strong>GRN:</strong> {{ inv.grn.grn_number }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="totals">
+            <div class="row"><span>Subtotal</span><span>{{ inv.subtotal|floatformat:2 }}</span></div>
+            <div class="row"><span>Tax</span><span>{{ inv.tax|floatformat:2 }}</span></div>
+            <div class="row grand"><span>Total</span><span>{{ inv.total|floatformat:2 }}</span></div>
+            <div class="row"><span>Paid</span><span>{{ inv.paid_amount|floatformat:2 }}</span></div>
+            <div class="row grand"><span>Balance</span><span>{{ inv.balance|floatformat:2 }}</span></div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

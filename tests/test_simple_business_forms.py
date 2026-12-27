@@ -5,10 +5,13 @@ from django.urls import reverse
 from apps.accounting.models import Account, Expense, JournalEntry
 from apps.core.models import Branch, Warehouse
 from apps.customers.models import Customer
+from apps.purchasing.models import GoodsReceivedNote, Supplier
 from apps.webui.forms import (
     ReceiveGoodsForm,
     SimpleCustomerForm,
     SimpleExpenseForm,
+    SimplePurchaseReturnForm,
+    SimpleSupplierInvoiceForm,
 )
 
 
@@ -105,6 +108,57 @@ class SimpleBusinessFormsTests(TestCase):
             "warehouse": warehouse.pk,
             "received_date": "2026-12-27",
             "notes": "",
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("warehouse", form.errors)
+
+    def test_supplier_invoice_form_rejects_grn_from_another_supplier(self):
+        supplier = Supplier.objects.create(name="Supplier A")
+        other_supplier = Supplier.objects.create(name="Supplier B")
+        branch = Branch.objects.create(name="Main", code="MAIN")
+        warehouse = Warehouse.objects.create(
+            branch=branch,
+            name="Main Store",
+            code="MAIN",
+        )
+        grn = GoodsReceivedNote.objects.create(
+            grn_number="GRN-TEST-1",
+            supplier=other_supplier,
+            branch=branch,
+            warehouse=warehouse,
+        )
+        form = SimpleSupplierInvoiceForm(data={
+            "supplier": supplier.pk,
+            "grn": grn.pk,
+            "invoice_number": "INV-1",
+            "invoice_date": "2026-12-27",
+            "due_date": "",
+            "subtotal": "100.00",
+            "tax": "15.00",
+            "total": "115.00",
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("grn", form.errors)
+
+    def test_purchase_return_form_rejects_warehouse_from_another_branch(self):
+        supplier = Supplier.objects.create(name="Supplier A")
+        branch = Branch.objects.create(name="Main", code="MAIN")
+        other_branch = Branch.objects.create(name="South", code="SOUTH")
+        warehouse = Warehouse.objects.create(
+            branch=other_branch,
+            name="South Store",
+            code="SOUTH",
+        )
+        form = SimplePurchaseReturnForm(data={
+            "supplier": supplier.pk,
+            "grn": "",
+            "branch": branch.pk,
+            "warehouse": warehouse.pk,
+            "return_number": "RET-1",
+            "reason": "Damaged goods",
+            "return_date": "2026-12-27",
         })
 
         self.assertFalse(form.is_valid())
