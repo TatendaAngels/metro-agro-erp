@@ -3,8 +3,10 @@ from decimal import Decimal
 
 from django import forms
 from django.forms import modelform_factory
+from django.contrib.auth.models import Group
 
 from apps.accounting.models import Account, Expense
+from apps.accounts.models import User
 from apps.core.models import Branch, UnitOfMeasure, Warehouse
 from apps.customers.models import Customer
 from apps.inventory.models import Product
@@ -850,6 +852,109 @@ class SimpleQuotationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
+
+
+class SimpleUserCreateForm(forms.ModelForm):
+    role = forms.ModelChoiceField(
+        label="Role",
+        queryset=Group.objects.all().order_by("name"),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        help_text="What this person is allowed to do in the system.",
+    )
+    password1 = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={"class": "ma-input"}),
+    )
+    password2 = forms.CharField(
+        label="Confirm Password",
+        widget=forms.PasswordInput(attrs={"class": "ma-input"}),
+    )
+
+    class Meta:
+        model = User
+        fields = ["email", "full_name", "phone", "default_branch", "is_active"]
+        labels = {
+            "email": "Email (login)",
+            "full_name": "Full Name",
+            "phone": "Phone",
+            "default_branch": "Default Branch",
+            "is_active": "Active",
+        }
+        widgets = {
+            "email": forms.EmailInput(attrs={"class": "ma-input", "placeholder": "staff@metroagro.co.zw"}),
+            "full_name": forms.TextInput(attrs={"class": "ma-input", "placeholder": "e.g. Tendai Moyo"}),
+            "phone": forms.TextInput(attrs={"class": "ma-input", "placeholder": "e.g. 0771234567"}),
+            "default_branch": forms.Select(attrs={"class": "ma-select"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["default_branch"].queryset = Branch.objects.filter(is_active=True)
+        self.fields["default_branch"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        password1 = cleaned.get("password1")
+        password2 = cleaned.get("password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "Passwords do not match.")
+        elif password1 and len(password1) < 6:
+            self.add_error("password1", "Password must be at least 6 characters.")
+        return cleaned
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data["password1"])
+        if commit:
+            user.save()
+            role = self.cleaned_data.get("role")
+            if role:
+                user.groups.add(role)
+        return user
+
+
+class SimpleUserEditForm(forms.ModelForm):
+    role = forms.ModelChoiceField(
+        label="Role",
+        queryset=Group.objects.all().order_by("name"),
+        widget=forms.Select(attrs={"class": "ma-select"}),
+        required=False,
+    )
+    new_password = forms.CharField(
+        label="New Password (leave blank to keep current)",
+        required=False,
+        widget=forms.PasswordInput(attrs={"class": "ma-input"}),
+    )
+
+    class Meta:
+        model = User
+        fields = ["email", "full_name", "phone", "default_branch", "is_active"]
+        widgets = {
+            "email": forms.EmailInput(attrs={"class": "ma-input"}),
+            "full_name": forms.TextInput(attrs={"class": "ma-input"}),
+            "phone": forms.TextInput(attrs={"class": "ma-input"}),
+            "default_branch": forms.Select(attrs={"class": "ma-select"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["default_branch"].queryset = Branch.objects.filter(is_active=True)
+        self.fields["default_branch"].required = False
+        if self.instance.pk:
+            self.fields["role"].initial = self.instance.groups.first()
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        new_password = self.cleaned_data.get("new_password")
+        if new_password:
+            user.set_password(new_password)
+        if commit:
+            user.save()
+            role = self.cleaned_data.get("role")
+            user.groups.clear()
+            if role:
+                user.groups.add(role)
+        return user
         self.fields["customer"].queryset = Customer.objects.filter(
             is_active=True
         ).order_by("name")

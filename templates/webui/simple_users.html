@@ -1,0 +1,35 @@
+{% extends "base_app.html" %}
+
+{% block title %}Users &amp; Roles — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Users &amp; Roles{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="text-muted small">Staff accounts and what they can access</div>
+    <a href="{% url 'webui:simple_user_add' %}" class="btn-ma">+ Add User</a>
+</div>
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Branch</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
+            <tbody>
+            {% for u in users %}
+                <tr>
+                    <td class="fw-bold">{{ u.email }}</td>
+                    <td>{{ u.full_name|default:"—" }}</td>
+                    <td>
+                        {% for g in u.groups.all %}<span class="ma-badge ma-badge-green">{{ g.name }}</span>
+                        {% empty %}<span class="ma-badge ma-badge-slate">No role</span>{% endfor %}
+                    </td>
+                    <td>{{ u.default_branch.name|default:"—" }}</td>
+                    <td>{% if u.is_active %}<span class="ma-badge ma-badge-green">Active</span>{% else %}<span class="ma-badge ma-badge-slate">Inactive</span>{% endif %}</td>
+                    <td style="text-align:right;"><a href="{% url 'webui:simple_user_edit' pk=u.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No users yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

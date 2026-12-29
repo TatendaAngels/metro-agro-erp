@@ -1,0 +1,12 @@
+{% extends "base_app.html" %}
+
+{% block title %}Access Denied — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Access Denied{% endblock %}
+
+{% block content %}
+<div class="ma-card" style="max-width:520px;margin:40px auto;text-align:center;">
+    <h2 class="ma-card-title" style="color:#991b1b;">You do not have permission to open this page</h2>
+    <p class="text-muted">Your role does not allow access to this module. Please speak to the manager or owner if you need access.</p>
+    <a href="{% url 'dashboard:today' %}" class="btn-ma mt-3">&#x2190; Back to Today</a>
+</div>
+{% endblock %}

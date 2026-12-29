@@ -83,6 +83,8 @@ from .forms import (
     SimpleSaleReturnForm,
     SimpleQuotationForm,
     SimpleCashShiftForm,
+    SimpleUserCreateForm,
+    SimpleUserEditForm,
     UnitForm,
     build_model_form,
 )
@@ -90,6 +92,7 @@ from .forms_settings import BusinessSettings2026Form, ReceiptSettingsForm
 from .registry import MODEL_MAP
 from . import io_services
 from . import report_services
+from .permissions import role_in
 
 
 @login_required
@@ -2344,3 +2347,63 @@ def backup_center(request):
             ),
         })
     return render(request, "webui/backup_center.html", {"backups": backups})
+
+
+@role_in("Administrator", "Business Owner", "Manager")
+def simple_users(request):
+    from apps.accounts.models import User
+
+    users = User.objects.prefetch_related("groups").select_related(
+        "default_branch"
+    ).order_by("email")
+    return render(request, "webui/simple_users.html", {"users": users})
+
+
+@role_in("Administrator", "Business Owner", "Manager")
+def simple_user_create(request):
+    form = SimpleUserCreateForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        messages.success(request, f"User {user.email} created.")
+        return redirect("webui:simple_users")
+    return render(request, "webui/simple_user_form.html", {
+        "form": form,
+        "is_edit": False,
+    })
+
+
+@role_in("Administrator", "Business Owner", "Manager")
+def simple_user_edit(request, pk):
+    from apps.accounts.models import User
+
+    user_obj = get_object_or_404(User, pk=pk)
+    form = SimpleUserEditForm(request.POST or None, instance=user_obj)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"User {user_obj.email} updated.")
+        return redirect("webui:simple_users")
+    return render(request, "webui/simple_user_form.html", {
+        "form": form,
+        "user_obj": user_obj,
+        "is_edit": True,
+    })
+
+
+@role_in("Administrator", "Business Owner", "Manager")
+def sync_status(request):
+    from apps.sync.models import Device, SyncBatch, SyncItem
+
+    batches = SyncBatch.objects.select_related(
+        "device", "user", "branch"
+    ).order_by("-started_at")[:50]
+    failed_items = SyncItem.objects.filter(
+        status__in=[SyncItem.STATUS_REJECTED, SyncItem.STATUS_CONFLICT]
+    ).select_related("sale", "batch").order_by("-created_at")[:50]
+    devices = Device.objects.select_related(
+        "branch", "user"
+    ).order_by("-last_seen")[:30]
+    return render(request, "webui/sync_status.html", {
+        "batches": batches,
+        "failed_items": failed_items,
+        "devices": devices,
+    })

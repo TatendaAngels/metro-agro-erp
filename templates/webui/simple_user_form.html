@@ -1,0 +1,32 @@
+{% extends "base_app.html" %}
+
+{% block title %}{% if is_edit %}Edit User{% else %}Add User{% endif %} — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}{% if is_edit %}Edit User{% else %}New User{% endif %}{% endblock %}
+
+{% block content %}
+<div class="mb-4"><a href="{% url 'webui:simple_users' %}" class="btn-ma-ghost btn-ma-sm">&#x2190; Back to Users</a></div>
+<div class="ma-card" style="max-width:760px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Email (login)</label>{{ form.email }}{% if form.email.errors %}<div class="text-danger small">{{ form.email.errors|striptags }}</div>{% endif %}</div>
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Full Name</label>{{ form.full_name }}</div>
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Phone</label>{{ form.phone }}</div>
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Default Branch</label>{{ form.default_branch }}</div>
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Role</label>{{ form.role }}<div class="text-muted small mt-1">Controls which screens this user can open.</div></div>
+            {% if not is_edit %}
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Password</label>{{ form.password1 }}{% if form.password1.errors %}<div class="text-danger small">{{ form.password1.errors|striptags }}</div>{% endif %}</div>
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">Confirm Password</label>{{ form.password2 }}{% if form.password2.errors %}<div class="text-danger small">{{ form.password2.errors|striptags }}</div>{% endif %}</div>
+            {% else %}
+            <div class="col-md-6"><label class="form-label small text-muted fw-semibold">New Password (optional)</label>{{ form.new_password }}</div>
+            {% endif %}
+            <div class="col-md-12"><div class="form-check">{{ form.is_active }}<label class="form-check-label small fw-semibold ms-1">Active (can log in)</label></div></div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Save User</button>
+            <a href="{% url 'webui:simple_users' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

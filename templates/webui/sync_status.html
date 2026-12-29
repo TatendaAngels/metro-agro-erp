@@ -1,0 +1,28 @@
+{% extends "base_app.html" %}
+
+{% block title %}Sync Status — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Offline Sync Status{% endblock %}
+
+{% block content %}
+<div class="ma-card mb-4">
+    <h2 class="ma-card-title mb-3">Devices</h2>
+    <table class="ma-table"><thead><tr><th>Device</th><th>Branch</th><th>User</th><th>Last Seen</th></tr></thead><tbody>
+        {% for d in devices %}<tr><td class="fw-bold">{{ d.device_uuid }}</td><td>{{ d.branch.name|default:"—" }}</td><td>{{ d.user.email|default:"—" }}</td><td>{{ d.last_seen|date:"d M Y H:i" }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">No devices recorded yet.</td></tr>{% endfor %}
+    </tbody></table>
+</div>
+<div class="ma-card mb-4">
+    <h2 class="ma-card-title mb-3">Recent Sync Batches</h2>
+    <table class="ma-table"><thead><tr><th>Started</th><th>Device</th><th>Status</th><th>Applied</th><th>Duplicate</th><th>Failed</th></tr></thead><tbody>
+        {% for b in batches %}<tr><td>{{ b.started_at|date:"d M Y H:i" }}</td><td>{{ b.device.device_uuid|default:"—" }}</td><td><span class="ma-badge ma-badge-slate">{{ b.status }}</span></td><td>{{ b.items_applied }}</td><td>{{ b.items_duplicate }}</td><td>{{ b.items_failed }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No sync batches yet.</td></tr>{% endfor %}
+    </tbody></table>
+</div>
+<div class="ma-card">
+    <h2 class="ma-card-title mb-3">Failed / Conflicting Offline Sales</h2>
+    <table class="ma-table"><thead><tr><th>Time</th><th>Client UUID</th><th>Status</th><th>Message</th></tr></thead><tbody>
+        {% for f in failed_items %}<tr><td>{{ f.created_at|date:"d M Y H:i" }}</td><td>{{ f.client_transaction_uuid }}</td><td><span class="ma-badge ma-badge-red">{{ f.status }}</span></td><td class="text-muted small">{{ f.message }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">No failed sync items.</td></tr>{% endfor %}
+    </tbody></table>
+</div>
+{% endblock %}

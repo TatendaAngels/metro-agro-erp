@@ -4,6 +4,10 @@ from . import views
 app_name = "webui"
 
 urlpatterns = [
+    path("shop/users/", views.simple_users, name="simple_users"),
+    path("shop/users/add/", views.simple_user_create, name="simple_user_add"),
+    path("shop/users/<int:pk>/edit/", views.simple_user_edit, name="simple_user_edit"),
+    path("shop/sync/", views.sync_status, name="sync_status"),
     path("shop/reports/", views.reports_home, name="reports_home"),
     path("shop/reports/profit-loss/", views.report_profit_loss, name="report_profit_loss"),
     path("shop/reports/trial-balance/", views.report_trial_balance, name="report_trial_balance"),
