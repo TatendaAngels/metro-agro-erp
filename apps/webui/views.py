@@ -1,10 +1,11 @@
 import csv
 import io
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.apps import apps
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -2149,3 +2150,197 @@ def report_expiry(request):
 def report_reorder(request):
     products = report_services.reorder_report()
     return render(request, "webui/report_reorder.html", {"products": products})
+
+
+@login_required
+def download_customer_template(request):
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(io_services.CUSTOMER_IMPORT_HEADERS)
+    writer.writerow([
+        "John Moyo", "retail", "0771234567", "john@example.com",
+        "Zvimba", "500", "WH01", "yes",
+    ])
+    response = HttpResponse(output.getvalue(), content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="customers_template.csv"'
+    return response
+
+
+@login_required
+def import_customers_preview(request):
+    if request.method != "POST" or not request.FILES.get("file"):
+        messages.error(request, "Please choose a file.")
+        return redirect("webui:import_export_home")
+    try:
+        rows = io_services.read_uploaded_rows(request.FILES["file"])
+    except Exception as exc:
+        messages.error(request, f"Could not read file: {exc}")
+        return redirect("webui:import_export_home")
+
+    valid, errors = io_services.validate_customer_rows(rows)
+    request.session["pending_customer_import"] = [
+        {
+            "name": row["name"],
+            "customer_type": row["customer_type"],
+            "phone": row["phone"],
+            "email": row["email"],
+            "address": row["address"],
+            "credit_limit": str(row["credit_limit"]),
+            "branch_pk": row["branch"].pk if row["branch"] else None,
+            "is_active": row["is_active"],
+        }
+        for row in valid
+    ]
+    return render(request, "webui/customer_import_preview.html", {
+        "valid_rows": valid,
+        "valid_count": len(valid),
+        "errors": errors,
+        "error_count": len(errors),
+    })
+
+
+@login_required
+def import_customers_confirm(request):
+    if request.method != "POST":
+        return redirect("webui:import_export_home")
+    pending = request.session.get("pending_customer_import") or []
+    if not pending:
+        messages.warning(request, "Nothing to import.")
+        return redirect("webui:import_export_home")
+
+    from apps.core.models import Branch
+
+    hydrated = []
+    for row in pending:
+        branch = Branch.objects.filter(pk=row["branch_pk"]).first() if row["branch_pk"] else None
+        hydrated.append({
+            "name": row["name"],
+            "customer_type": row["customer_type"],
+            "phone": row["phone"],
+            "email": row["email"],
+            "address": row["address"],
+            "credit_limit": Decimal(row["credit_limit"]),
+            "branch": branch,
+            "is_active": row["is_active"],
+        })
+    created, updated = io_services.import_customer_rows(hydrated)
+    request.session.pop("pending_customer_import", None)
+    messages.success(request, f"Customers import: {created} created, {updated} updated.")
+    return redirect("webui:simple_customers")
+
+
+@login_required
+def download_supplier_template(request):
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(io_services.SUPPLIER_IMPORT_HEADERS)
+    writer.writerow([
+        "Seed Co", "Tendai", "0771234567", "sales@seedco.co.zw",
+        "Harare", "123456", "30", "yes",
+    ])
+    response = HttpResponse(output.getvalue(), content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="suppliers_template.csv"'
+    return response
+
+
+@login_required
+def import_suppliers_preview(request):
+    if request.method != "POST" or not request.FILES.get("file"):
+        messages.error(request, "Please choose a file.")
+        return redirect("webui:import_export_home")
+    try:
+        rows = io_services.read_uploaded_rows(request.FILES["file"])
+    except Exception as exc:
+        messages.error(request, f"Could not read file: {exc}")
+        return redirect("webui:import_export_home")
+
+    valid, errors = io_services.validate_supplier_rows(rows)
+    keys = (
+        "name", "contact_person", "phone", "email", "address",
+        "tax_number", "payment_terms_days", "is_active",
+    )
+    request.session["pending_supplier_import"] = [
+        {key: row[key] for key in keys}
+        for row in valid
+    ]
+    return render(request, "webui/supplier_import_preview.html", {
+        "valid_rows": valid,
+        "valid_count": len(valid),
+        "errors": errors,
+        "error_count": len(errors),
+    })
+
+
+@login_required
+def import_suppliers_confirm(request):
+    if request.method != "POST":
+        return redirect("webui:import_export_home")
+    pending = request.session.get("pending_supplier_import") or []
+    if not pending:
+        messages.warning(request, "Nothing to import.")
+        return redirect("webui:import_export_home")
+    created = io_services.import_supplier_rows(pending)
+    request.session.pop("pending_supplier_import", None)
+    messages.success(request, f"Suppliers import: {created} created.")
+    return redirect("webui:simple_suppliers")
+
+
+@login_required
+def export_journal_csv_view(request):
+    csv_data = io_services.export_journal_entries_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="journal_entries.csv"'
+    return response
+
+
+@login_required
+def export_purchases_csv_view(request):
+    csv_data = io_services.export_purchases_csv()
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="purchases.csv"'
+    return response
+
+
+@login_required
+def backup_center(request):
+    import subprocess
+    from pathlib import Path
+    from django.utils import timezone
+
+    backup_dir = Path(settings.BASE_DIR) / "backups"
+    backup_dir.mkdir(exist_ok=True)
+    backup_files = sorted(
+        backup_dir.glob("*.zip"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+
+    if request.method == "POST":
+        script = Path(settings.BASE_DIR) / "scripts" / "backup.ps1"
+        try:
+            result = subprocess.run(
+                ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if result.returncode == 0:
+                messages.success(request, "Backup created successfully.")
+            else:
+                messages.error(request, f"Backup failed: {result.stderr or result.stdout}")
+        except Exception as exc:
+            messages.error(request, f"Backup error: {exc}")
+        return redirect("webui:backup_center")
+
+    backups = []
+    for path in backup_files[:10]:
+        stat = path.stat()
+        backups.append({
+            "name": path.name,
+            "size": stat.st_size,
+            "modified": datetime.fromtimestamp(
+                stat.st_mtime,
+                tz=timezone.get_current_timezone(),
+            ),
+        })
+    return render(request, "webui/backup_center.html", {"backups": backups})

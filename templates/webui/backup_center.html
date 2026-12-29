@@ -1,0 +1,20 @@
+{% extends "base_app.html" %}
+{% block title %}Backup Center — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Backup Center{% endblock %}
+{% block content %}
+<div class="ma-card mb-4" style="max-width:640px;">
+    <h2 class="ma-card-title mb-2">Create Backup Now</h2>
+    <p class="text-muted small">Creates a zip file containing the database, .env, and uploaded media in the <code>backups/</code> folder.</p>
+    <form method="post">{% csrf_token %}<button type="submit" class="btn-ma">Run Backup Now</button></form>
+</div>
+<div class="ma-card">
+    <h2 class="ma-card-title mb-3">Recent Backups</h2>
+    <table class="ma-table"><thead><tr><th>File</th><th>Size</th><th>Modified</th></tr></thead><tbody>
+        {% for b in backups %}
+        <tr><td>{{ b.name }}</td><td>{{ b.size }} bytes</td><td>{{ b.modified|date:"d M Y H:i" }}</td></tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-center text-muted py-4">No backups yet.</td></tr>
+        {% endfor %}
+    </tbody></table>
+</div>
+{% endblock %}

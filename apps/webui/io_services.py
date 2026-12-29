@@ -613,3 +613,227 @@ def read_uploaded_rows(uploaded_file):
         if any(cleaned.values()):
             rows.append(cleaned)
     return rows
+
+
+CUSTOMER_IMPORT_HEADERS = [
+    "name", "customer_type", "phone", "email", "address",
+    "credit_limit", "branch_code", "is_active",
+]
+
+SUPPLIER_IMPORT_HEADERS = [
+    "name", "contact_person", "phone", "email", "address",
+    "tax_number", "payment_terms_days", "is_active",
+]
+
+
+def validate_customer_rows(rows):
+    from apps.core.models import Branch
+    from apps.customers.models import Customer
+
+    branches = {branch.code.lower(): branch for branch in Branch.objects.all()}
+    valid = []
+    errors = []
+
+    for idx, row in enumerate(rows, start=2):
+        row_errors = []
+        name = (row.get("name") or "").strip()
+        ctype = (row.get("customer_type") or "retail").strip().lower()
+        phone = (row.get("phone") or "").strip()
+        email = (row.get("email") or "").strip()
+        address = (row.get("address") or "").strip()
+        credit_raw = (row.get("credit_limit") or "0").strip()
+        branch_code = (row.get("branch_code") or "").strip().lower()
+        active_raw = (row.get("is_active") or "yes").strip().lower()
+
+        if not name:
+            row_errors.append("Name is required.")
+        valid_types = [choice[0] for choice in Customer.TYPE_CHOICES]
+        if ctype not in valid_types:
+            row_errors.append(
+                f"Customer type '{ctype}' invalid. Use: {', '.join(valid_types)}."
+            )
+
+        try:
+            credit = Decimal(credit_raw or "0")
+            if not credit.is_finite():
+                raise InvalidOperation
+            if credit < 0:
+                row_errors.append("credit_limit cannot be negative.")
+        except InvalidOperation:
+            credit = Decimal("0")
+            row_errors.append("credit_limit is not a valid number.")
+
+        branch = branches.get(branch_code) if branch_code else None
+        if branch_code and not branch:
+            row_errors.append(f"branch_code '{branch_code}' not found.")
+
+        is_active = active_raw in ("yes", "true", "1", "y")
+        if row_errors:
+            errors.append({"row": idx, "code": phone or name, "errors": row_errors})
+        else:
+            valid.append({
+                "name": name,
+                "customer_type": ctype,
+                "phone": phone,
+                "email": email,
+                "address": address,
+                "credit_limit": credit,
+                "branch": branch,
+                "is_active": is_active,
+                "row": idx,
+            })
+    return valid, errors
+
+
+def import_customer_rows(valid_rows):
+    from apps.customers.models import Customer
+
+    created = updated = 0
+    for row in valid_rows:
+        existing = Customer.objects.filter(phone=row["phone"]).first() if row["phone"] else None
+        if existing:
+            existing.name = row["name"]
+            existing.customer_type = row["customer_type"]
+            existing.email = row["email"]
+            existing.address = row["address"]
+            existing.credit_limit = row["credit_limit"]
+            existing.branch = row["branch"]
+            existing.is_active = row["is_active"]
+            existing.save()
+            updated += 1
+        else:
+            Customer.objects.create(
+                name=row["name"],
+                customer_type=row["customer_type"],
+                phone=row["phone"],
+                email=row["email"],
+                address=row["address"],
+                credit_limit=row["credit_limit"],
+                branch=row["branch"],
+                is_active=row["is_active"],
+            )
+            created += 1
+    return created, updated
+
+
+def validate_supplier_rows(rows):
+    from apps.purchasing.models import Supplier
+
+    valid = []
+    errors = []
+    for idx, row in enumerate(rows, start=2):
+        row_errors = []
+        name = (row.get("name") or "").strip()
+        contact = (row.get("contact_person") or "").strip()
+        phone = (row.get("phone") or "").strip()
+        email = (row.get("email") or "").strip()
+        address = (row.get("address") or "").strip()
+        tax_number = (row.get("tax_number") or "").strip()
+        terms_raw = (row.get("payment_terms_days") or "0").strip()
+        active_raw = (row.get("is_active") or "yes").strip().lower()
+
+        if not name:
+            row_errors.append("Name is required.")
+        if name and Supplier.objects.filter(name__iexact=name).exists():
+            row_errors.append(f"Supplier '{name}' already exists.")
+
+        try:
+            terms = int(terms_raw or "0")
+            if terms < 0:
+                row_errors.append("payment_terms_days cannot be negative.")
+        except ValueError:
+            terms = 0
+            row_errors.append("payment_terms_days is not a valid number.")
+
+        is_active = active_raw in ("yes", "true", "1", "y")
+        if row_errors:
+            errors.append({"row": idx, "code": name, "errors": row_errors})
+        else:
+            valid.append({
+                "name": name,
+                "contact_person": contact,
+                "phone": phone,
+                "email": email,
+                "address": address,
+                "tax_number": tax_number,
+                "payment_terms_days": terms,
+                "is_active": is_active,
+                "row": idx,
+            })
+    return valid, errors
+
+
+def import_supplier_rows(valid_rows):
+    from apps.purchasing.models import Supplier
+
+    created = 0
+    for row in valid_rows:
+        Supplier.objects.create(
+            name=row["name"],
+            contact_person=row["contact_person"],
+            phone=row["phone"],
+            email=row["email"],
+            address=row["address"],
+            tax_number=row["tax_number"],
+            payment_terms_days=row["payment_terms_days"],
+            is_active=row["is_active"],
+        )
+        created += 1
+    return created
+
+
+def export_journal_entries_csv():
+    from apps.accounting.models import JournalEntry
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "entry_number", "date", "description", "reference_type", "reference_id",
+        "account_code", "account_name", "debit", "credit",
+    ])
+    entries = JournalEntry.objects.select_related("branch").prefetch_related(
+        "lines__account"
+    ).order_by("-date")[:2000]
+    for entry in entries:
+        for line in entry.lines.all():
+            writer.writerow([
+                entry.entry_number,
+                entry.date.strftime("%Y-%m-%d"),
+                entry.description,
+                entry.reference_type,
+                entry.reference_id,
+                line.account.code,
+                line.account.name,
+                f"{line.debit:.2f}",
+                f"{line.credit:.2f}",
+            ])
+    return output.getvalue()
+
+
+def export_purchases_csv():
+    from apps.purchasing.models import GoodsReceivedNote
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "grn_number", "date", "supplier", "warehouse",
+        "product_code", "product_name", "quantity", "unit_cost", "line_total",
+    ])
+    grns = GoodsReceivedNote.objects.select_related(
+        "supplier", "warehouse"
+    ).prefetch_related("lines__product").order_by("-created_at")[:1000]
+    for grn in grns:
+        for line in grn.lines.all():
+            total = (line.unit_cost or Decimal("0")) * line.quantity
+            writer.writerow([
+                grn.grn_number,
+                grn.received_date.strftime("%Y-%m-%d"),
+                grn.supplier.name if grn.supplier else "",
+                grn.warehouse.name,
+                line.product.sku,
+                line.product.name,
+                f"{line.quantity:.3f}",
+                f"{line.unit_cost:.6f}",
+                f"{total:.2f}",
+            ])
+    return output.getvalue()
