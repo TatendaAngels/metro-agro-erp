@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -2406,4 +2406,157 @@ def sync_status(request):
         "batches": batches,
         "failed_items": failed_items,
         "devices": devices,
+    })
+
+
+@login_required
+def global_search(request):
+    """
+    Return grouped JSON results for pages, reports, products, customers,
+    sales, suppliers, and goods received notes.
+    """
+    query = (request.GET.get("q") or "").strip()
+    if not query:
+        return JsonResponse({
+            "pages": [],
+            "products": [],
+            "customers": [],
+            "sales": [],
+            "suppliers": [],
+            "grns": [],
+        })
+
+    pages_catalog = [
+        ("Today", "Dashboard / Overview", "/dashboard/today/", "today dashboard home"),
+        ("Executive Dashboard", "Overview", "/dashboard/", "kpi sales dashboard"),
+        ("Sell (POS)", "Sales & POS", "/pos/", "point of sale checkout sell"),
+        ("Sales History", "Sales & POS", "/manage/sales/", "sales list invoices"),
+        ("Sales Returns", "Sales & POS", "/manage/shop/sale-returns/", "returns refund credit note"),
+        ("Quotations", "Sales & POS", "/manage/shop/quotations/", "quote quotations"),
+        ("Cash Shifts", "Sales & POS", "/manage/shop/cash-shifts/", "cash drawer shift summary"),
+        ("Products", "Inventory & Stock", "/manage/shop/products/", "products items inventory catalogue"),
+        ("Stock Management", "Inventory & Stock", "/manage/shop/stock/", "stock hub add remove damage"),
+        ("Add Stock", "Inventory & Stock", "/manage/shop/add-stock/", "receive stock add stock"),
+        ("Remove / Damage Stock", "Inventory & Stock", "/manage/shop/stock/remove/", "damage expired remove"),
+        ("Stock History", "Inventory & Stock", "/manage/stock-movements/", "stock ledger movements"),
+        ("Stock Batches", "Inventory & Stock", "/manage/stock-batches/", "batches expiry lot"),
+        ("Stock Transfers", "Inventory & Stock", "/manage/stock-transfers/", "transfer branch warehouse"),
+        ("Stock Counts", "Inventory & Stock", "/manage/stock-counts/", "stock count variance"),
+        ("Suppliers", "Purchasing", "/manage/shop/suppliers/", "suppliers vendors"),
+        ("Purchase Orders", "Purchasing", "/manage/shop/purchase-orders/", "purchase order po"),
+        ("Receive Goods (GRNs)", "Purchasing", "/manage/shop/grns/", "grn purchase receipt goods received"),
+        ("Receive Goods (New)", "Purchasing", "/manage/shop/receive-goods/", "create grn receive goods"),
+        ("Supplier Invoices", "Purchasing", "/manage/shop/supplier-invoices/", "supplier invoice bill"),
+        ("Record Supplier Payment", "Purchasing", "/manage/shop/supplier-payments/add/", "supplier payment voucher"),
+        ("Purchase Returns", "Purchasing", "/manage/shop/purchase-returns/", "purchase return debit note"),
+        ("Customers", "Customers", "/manage/shop/customers/", "customers clients"),
+        ("Expenses", "Accounting & Finance", "/manage/shop/expenses/", "expenses cost spend"),
+        ("Chart of Accounts", "Accounting & Finance", "/manage/accounts/", "chart of accounts coa"),
+        ("Journal Ledger", "Accounting & Finance", "/manage/journal-entries/", "journal ledger double entry"),
+        ("All Reports", "Reports", "/manage/shop/reports/", "reports home"),
+        ("Profit & Loss", "Reports", "/manage/shop/reports/profit-loss/", "profit and loss income expenses"),
+        ("Trial Balance", "Reports", "/manage/shop/reports/trial-balance/", "trial balance"),
+        ("Balance Sheet", "Reports", "/manage/shop/reports/balance-sheet/", "balance sheet assets liabilities equity"),
+        ("Cash Summary", "Reports", "/manage/shop/reports/cash-summary/", "cash flow summary"),
+        ("Customer Balances", "Reports", "/manage/shop/reports/customer-balances/", "receivables customer balances debt"),
+        ("Supplier Balances", "Reports", "/manage/shop/reports/supplier-balances/", "payables supplier balances"),
+        ("Sales Summary", "Reports", "/manage/shop/reports/sales-summary/", "sales report products cashier"),
+        ("Stock Valuation", "Reports", "/manage/shop/reports/stock-valuation/", "stock value inventory valuation"),
+        ("Expiry Report", "Reports", "/manage/shop/reports/expiry/", "expiry expiring soon batches"),
+        ("Reorder Report", "Reports", "/manage/shop/reports/reorder/", "reorder low stock"),
+        ("Business Settings", "Settings & System", "/manage/business-settings/", "business settings company"),
+        ("Receipt Designer", "Settings & System", "/manage/shop/receipt-designer/", "receipt designer print layout"),
+        ("Import / Export", "Settings & System", "/manage/shop/import-export/", "import export csv excel"),
+        ("Backup Center", "Settings & System", "/manage/shop/backup/", "backup restore zip"),
+        ("Branches", "Master Data", "/manage/branches/", "branches shops"),
+        ("Warehouses", "Master Data", "/manage/warehouses/", "warehouses stores"),
+        ("Categories", "Master Data", "/manage/categories/", "categories product groups"),
+        ("Units of Measure", "Master Data", "/manage/shop/units/", "units uom kg bag litre"),
+    ]
+    if request.user.is_staff or request.user.is_superuser:
+        pages_catalog += [
+            ("Users & Roles", "Administration", "/manage/shop/users/", "users staff roles permissions"),
+            ("Sync Status", "Administration", "/manage/shop/sync/", "sync offline devices batches"),
+            ("Django Admin", "Administration", "/admin/", "admin advanced"),
+        ]
+
+    needle = query.lower()
+    pages = [
+        {"title": title, "section": section, "url": url}
+        for title, section, url, keywords in pages_catalog
+        if needle in f"{title} {section} {keywords}".lower()
+    ]
+
+    from apps.inventory.models import Product
+    from apps.customers.models import Customer
+    from apps.sales.models import Sale
+    from apps.purchasing.models import Supplier, GoodsReceivedNote
+
+    products = Product.objects.filter(
+        Q(name__icontains=query)
+        | Q(sku__icontains=query)
+        | Q(barcode__icontains=query)
+    ).select_related("unit")[:8]
+    customers = Customer.objects.filter(
+        Q(name__icontains=query)
+        | Q(phone__icontains=query)
+        | Q(email__icontains=query)
+    )[:8]
+    sales = Sale.objects.filter(
+        Q(sale_number__icontains=query)
+        | Q(customer__name__icontains=query)
+    ).select_related("customer")[:8]
+    suppliers = Supplier.objects.filter(
+        Q(name__icontains=query) | Q(phone__icontains=query)
+    )[:8]
+    grns = GoodsReceivedNote.objects.filter(
+        Q(grn_number__icontains=query)
+        | Q(supplier__name__icontains=query)
+    ).select_related("supplier")[:8]
+
+    return JsonResponse({
+        "pages": pages,
+        "products": [
+            {
+                "title": product.name,
+                "subtitle": (
+                    f"{product.sku} · stock {product.stock_on_hand} "
+                    f"{product.unit.code if product.unit_id else ''}"
+                ).strip(),
+                "url": f"/manage/shop/products/{product.pk}/edit/",
+            }
+            for product in products
+        ],
+        "customers": [
+            {
+                "title": customer.name,
+                "subtitle": customer.phone or "",
+                "url": f"/manage/shop/customers/{customer.pk}/edit/",
+            }
+            for customer in customers
+        ],
+        "sales": [
+            {
+                "title": sale.sale_number,
+                "subtitle": f"{sale.customer.name if sale.customer else 'Walk-in'} · {sale.total}",
+                "url": f"/manage/sales/{sale.pk}/edit/",
+            }
+            for sale in sales
+        ],
+        "suppliers": [
+            {
+                "title": supplier.name,
+                "subtitle": supplier.phone or "",
+                "url": f"/manage/shop/suppliers/{supplier.pk}/edit/",
+            }
+            for supplier in suppliers
+        ],
+        "grns": [
+            {
+                "title": grn.grn_number,
+                "subtitle": grn.supplier.name if grn.supplier else "",
+                "url": f"/manage/shop/print/grn/{grn.pk}/",
+            }
+            for grn in grns
+        ],
     })

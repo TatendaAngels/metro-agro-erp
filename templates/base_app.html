@@ -23,131 +23,130 @@
             </div>
         </div>
 
+        <div class="ma-nav-label">Overview</div>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'today' %}active{% endif %}"
            href="{% url 'dashboard:today' %}">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             Today
         </a>
-
-        <div class="ma-nav-label">Daily Work</div>
-
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}"
            href="{% url 'dashboard:home' %}">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
             Dashboard
         </a>
 
+        <div class="ma-nav-label">Sales &amp; POS</div>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'terminal' %}active{% endif %}"
            href="{% url 'pos:terminal' %}">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m-6 4h6m-6 4h3M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>
             Sell (POS)
         </a>
-
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_products' or request.resolver_match.url_name == 'simple_product_add' or request.resolver_match.url_name == 'simple_product_edit' %}active{% endif %}"
-           href="{% url 'webui:simple_products' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-            Products
-        </a>
-
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'stock-movements' %}active{% endif %}"
-           href="{% url 'webui:list' slug='stock-movements' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-            Stock History
-        </a>
-
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'stock_hub' or request.resolver_match.url_name == 'add_stock' or request.resolver_match.url_name == 'remove_stock' %}active{% endif %}"
-           href="{% url 'webui:stock_hub' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-            Stock Management
-        </a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'receive_goods' %}active{% endif %}"
-           href="{% url 'webui:receive_goods' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
-            Receive Goods
-        </a>
-        <div class="ma-nav-label">Purchasing</div>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_suppliers' or request.resolver_match.url_name == 'simple_supplier_add' or request.resolver_match.url_name == 'simple_supplier_edit' %}active{% endif %}" href="{% url 'webui:simple_suppliers' %}">Suppliers</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_purchase_orders' or request.resolver_match.url_name == 'simple_po_add' %}active{% endif %}" href="{% url 'webui:simple_purchase_orders' %}">Purchase Orders</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_grns' %}active{% endif %}" href="{% url 'webui:simple_grns' %}">Purchase Receipts (GRNs)</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_supplier_invoices' or request.resolver_match.url_name == 'simple_supplier_invoice_add' %}active{% endif %}" href="{% url 'webui:simple_supplier_invoices' %}">Supplier Invoices</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_supplier_payment_add' %}active{% endif %}" href="{% url 'webui:simple_supplier_payment_add' %}">Supplier Payments</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_purchase_returns' or request.resolver_match.url_name == 'simple_purchase_return_add' %}active{% endif %}" href="{% url 'webui:simple_purchase_returns' %}">Purchase Returns</a>
-
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_customers' or request.resolver_match.url_name == 'simple_customer_add' or request.resolver_match.url_name == 'simple_customer_edit' %}active{% endif %}"
-           href="{% url 'webui:simple_customers' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            Customers
-        </a>
-
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'sales' %}active{% endif %}"
            href="{% url 'webui:list' slug='sales' %}">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
             Sales History
         </a>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_sale_returns' or request.resolver_match.url_name == 'simple_sale_return_add' %}active{% endif %}"
-           href="{% url 'webui:simple_sale_returns' %}">Sales Returns</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_quotations' or request.resolver_match.url_name == 'simple_quotation_add' %}active{% endif %}"
-           href="{% url 'webui:simple_quotations' %}">Quotations</a>
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_cash_shifts' or request.resolver_match.url_name == 'simple_cash_shift_add' %}active{% endif %}"
-           href="{% url 'webui:simple_cash_shifts' %}">Cash Shifts</a>
-
-        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_expenses' or request.resolver_match.url_name == 'simple_expense_add' %}active{% endif %}"
-           href="{% url 'webui:simple_expenses' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-            Expenses
+           href="{% url 'webui:simple_sale_returns' %}">
+            Sales Returns
         </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_quotations' or request.resolver_match.url_name == 'simple_quotation_add' %}active{% endif %}"
+           href="{% url 'webui:simple_quotations' %}">
+            Quotations
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_cash_shifts' or request.resolver_match.url_name == 'simple_cash_shift_add' %}active{% endif %}"
+           href="{% url 'webui:simple_cash_shifts' %}">
+            Cash Shifts
+        </a>
+
+        <div class="ma-nav-label">Inventory &amp; Stock</div>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_products' or request.resolver_match.url_name == 'simple_product_add' or request.resolver_match.url_name == 'simple_product_edit' %}active{% endif %}"
+           href="{% url 'webui:simple_products' %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            Products
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'stock_hub' or request.resolver_match.url_name == 'add_stock' or request.resolver_match.url_name == 'remove_stock' %}active{% endif %}"
+           href="{% url 'webui:stock_hub' %}">
+            Stock Management
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'stock-movements' %}active{% endif %}"
+           href="{% url 'webui:list' slug='stock-movements' %}">
+            Stock History
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'stock-batches' %}active{% endif %}"
+           href="{% url 'webui:list' slug='stock-batches' %}">
+            Stock Batches
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'stock-transfers' %}active{% endif %}"
+           href="{% url 'webui:list' slug='stock-transfers' %}">
+            Stock Transfers
+        </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'stock-counts' %}active{% endif %}"
+           href="{% url 'webui:list' slug='stock-counts' %}">
+            Stock Counts
+        </a>
+
+        <div class="ma-nav-label">Purchasing</div>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_suppliers' or request.resolver_match.url_name == 'simple_supplier_add' or request.resolver_match.url_name == 'simple_supplier_edit' %}active{% endif %}"
+           href="{% url 'webui:simple_suppliers' %}">Suppliers</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_purchase_orders' or request.resolver_match.url_name == 'simple_po_add' %}active{% endif %}"
+           href="{% url 'webui:simple_purchase_orders' %}">Purchase Orders</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_grns' or request.resolver_match.url_name == 'receive_goods' %}active{% endif %}"
+           href="{% url 'webui:simple_grns' %}">Receive Goods (GRNs)</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_supplier_invoices' or request.resolver_match.url_name == 'simple_supplier_invoice_add' %}active{% endif %}"
+           href="{% url 'webui:simple_supplier_invoices' %}">Supplier Invoices</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_supplier_payment_add' %}active{% endif %}"
+           href="{% url 'webui:simple_supplier_payment_add' %}">Record Supplier Payment</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_purchase_returns' or request.resolver_match.url_name == 'simple_purchase_return_add' %}active{% endif %}"
+           href="{% url 'webui:simple_purchase_returns' %}">Purchase Returns</a>
+
+        <div class="ma-nav-label">Customers</div>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_customers' or request.resolver_match.url_name == 'simple_customer_add' or request.resolver_match.url_name == 'simple_customer_edit' %}active{% endif %}"
+           href="{% url 'webui:simple_customers' %}">
+            Customers
+        </a>
+
+        <div class="ma-nav-label">Accounting &amp; Finance</div>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_expenses' or request.resolver_match.url_name == 'simple_expense_add' %}active{% endif %}"
+           href="{% url 'webui:simple_expenses' %}">Expenses</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'accounts' %}active{% endif %}"
+           href="{% url 'webui:list' slug='accounts' %}">Chart of Accounts</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'journal-entries' %}active{% endif %}"
+           href="{% url 'webui:list' slug='journal-entries' %}">Journal Ledger</a>
+
+        <div class="ma-nav-label">Reports</div>
         <a class="ma-nav-link {% if 'report' in request.resolver_match.url_name or request.resolver_match.url_name == 'reports_home' %}active{% endif %}"
            href="{% url 'webui:reports_home' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6H5v6h4zm0 0V9h4v10H9zm4 0V5h6v14h-6z"/></svg>
-            Reports
+            All Reports
         </a>
 
-        <div class="ma-nav-label">Settings</div>
+        <div class="ma-nav-label">Settings &amp; System</div>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'business_settings' %}active{% endif %}"
-           href="{% url 'webui:business_settings' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            Shop Settings
-        </a>
+           href="{% url 'webui:business_settings' %}">Business Settings</a>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'receipt_designer' %}active{% endif %}"
-           href="{% url 'webui:receipt_designer' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            Receipt Designer
-        </a>
+           href="{% url 'webui:receipt_designer' %}">Receipt Designer</a>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'import_export_home' %}active{% endif %}"
-           href="{% url 'webui:import_export_home' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
-            Import / Export
-        </a>
+           href="{% url 'webui:import_export_home' %}">Import / Export</a>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'backup_center' %}active{% endif %}"
-           href="{% url 'webui:backup_center' %}">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
-            Backup Center
-        </a>
+           href="{% url 'webui:backup_center' %}">Backup Center</a>
 
-        <details style="margin-top:10px;">
-            <summary class="ma-nav-label" style="cursor:pointer;list-style:none;">Advanced ▾</summary>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='stock-batches' %}">Stock Batches</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='stock-transfers' %}">Stock Transfers</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='stock-counts' %}">Stock Counts</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='accounts' %}">Chart of Accounts</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='journal-entries' %}">Journal Ledger</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='branches' %}">Branches</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='warehouses' %}">Warehouses</a>
-            <a class="ma-nav-link" href="{% url 'webui:list' slug='categories' %}">Categories</a>
-            <a class="ma-nav-link" href="{% url 'webui:simple_units' %}">Units of Measure</a>
-        </details>
+        <div class="ma-nav-label">Master Data</div>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'branches' %}active{% endif %}"
+           href="{% url 'webui:list' slug='branches' %}">Branches</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'warehouses' %}active{% endif %}"
+           href="{% url 'webui:list' slug='warehouses' %}">Warehouses</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'categories' %}active{% endif %}"
+           href="{% url 'webui:list' slug='categories' %}">Categories</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_units' %}active{% endif %}"
+           href="{% url 'webui:simple_units' %}">Units of Measure</a>
 
         {% if request.user.is_staff or request.user.is_superuser %}
         <div class="ma-nav-label">Administration</div>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_users' or request.resolver_match.url_name == 'simple_user_add' or request.resolver_match.url_name == 'simple_user_edit' %}active{% endif %}"
-           href="{% url 'webui:simple_users' %}">
-            Users &amp; Roles
-        </a>
+           href="{% url 'webui:simple_users' %}">Users &amp; Roles</a>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'sync_status' %}active{% endif %}"
-           href="{% url 'webui:sync_status' %}">
-            Sync Status
-        </a>
-        <a class="ma-nav-link" href="/admin/">Django Admin (Advanced)</a>
+           href="{% url 'webui:sync_status' %}">Sync Status</a>
+        <a class="ma-nav-link" href="/admin/">Django Admin</a>
         {% endif %}
 
         <div class="mt-auto pt-4">
@@ -168,6 +167,11 @@
                 <h1 class="ma-page-title">{% block page_title %}Dashboard{% endblock %}</h1>
             </div>
             <div class="ma-topbar-right">
+                <button type="button" class="ma-topbar-search-btn" id="ma-search-trigger" title="Search (Ctrl+K)">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                    <span>Search...</span>
+                    <kbd>Ctrl K</kbd>
+                </button>
                 {% if current_branch %}
                     <span class="ma-branch-pill">{{ current_branch.name }} ({{ current_branch.currency }})</span>
                 {% endif %}
@@ -185,7 +189,18 @@
         </main>
     </div>
 </div>
-<script src="{% static 'js/ma-ui.js' %}"></script>
+<!-- Global Search / Command Palette -->
+<div id="ma-search-modal" class="ma-search-modal" aria-hidden="true">
+    <div class="ma-search-dialog" role="dialog" aria-modal="true">
+        <div class="ma-search-input-row">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            <input id="ma-search-input" type="text" placeholder="Search pages, reports, products, customers, sales, suppliers..." autocomplete="off" spellcheck="false">
+            <kbd>Esc</kbd>
+        </div>
+        <div id="ma-search-results" class="ma-search-results"></div>
+    </div>
+</div>
+<script src="{% static 'js/ma-ui.js' %}?v=20261229d"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

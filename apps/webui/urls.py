@@ -4,6 +4,7 @@ from . import views
 app_name = "webui"
 
 urlpatterns = [
+    path("search/", views.global_search, name="global_search"),
     path("shop/users/", views.simple_users, name="simple_users"),
     path("shop/users/add/", views.simple_user_create, name="simple_user_add"),
     path("shop/users/<int:pk>/edit/", views.simple_user_edit, name="simple_user_edit"),
