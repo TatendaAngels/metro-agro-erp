@@ -491,3 +491,49 @@ p { margin: 0 0 1rem 0; }
     a { color: #0f172a !important; text-decoration: none !important; }
     .btn-ma, .btn-ma-ghost, .btn-ma-amber, .btn-ma-danger { display: none !important; }
 }
+
+/* ============================================================
+   Responsive polish — phones, tablets, small laptops
+   ============================================================ */
+@media (max-width: 768px) {
+    .ma-content { padding: 16px 14px 48px; }
+    .ma-topbar { padding: 10px 14px; flex-wrap: wrap; gap: 8px; }
+    .ma-page-title { font-size: 17px; }
+    .ma-card { padding: 16px 16px; border-radius: 14px; }
+    .ma-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .ma-kpi { padding: 14px 16px; }
+    .ma-kpi-value { font-size: 20px; }
+
+    .ma-table-wrap { -webkit-overflow-scrolling: touch; }
+    .ma-table { min-width: 560px; }
+    .ma-table td, .ma-table th { padding: 10px 8px; font-size: 13px; }
+
+    .pos-grid { grid-template-columns: 1fr !important; }
+    .pos-product-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); max-height: none; }
+    .pos-toolbar { flex-direction: column; align-items: flex-start; }
+    .btn-ma, .btn-ma-ghost, .btn-ma-amber, .btn-ma-danger { width: auto; }
+    .pos-toolbar .btn-ma, .pos-toolbar .btn-ma-ghost { width: auto; }
+
+    .form-label { font-size: 12px; }
+    .ma-input, .ma-select { font-size: 15px; }
+}
+
+@media (max-width: 480px) {
+    .ma-kpi-grid { grid-template-columns: 1fr 1fr; }
+    .ma-kpi-value { font-size: 18px; }
+    .ma-card-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .pos-card { padding: 10px; }
+    .pos-card-name { font-size: 12.5px; }
+}
+
+@media (max-width: 992px) {
+    .ma-sidebar {
+        box-shadow: 8px 0 30px rgba(0,0,0,0.35);
+    }
+    .ma-sidebar.open + .ma-main::before {
+        content: "";
+        position: fixed; inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        z-index: 45;
+    }
+}

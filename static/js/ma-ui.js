@@ -13,3 +13,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 4000);
     });
 });
+
+// Close mobile sidebar when clicking outside
+document.addEventListener("click", (e) => {
+    const sidebar = document.getElementById("ma-sidebar");
+    const toggle = document.getElementById("ma-sidebar-toggle");
+    if (!sidebar || !toggle) return;
+    if (window.innerWidth <= 992 && sidebar.classList.contains("open")) {
+        if (!sidebar.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) {
+            sidebar.classList.remove("open");
+        }
+    }
+});
