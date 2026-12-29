@@ -1,5 +1,6 @@
 import csv
 import io
+from datetime import timedelta
 from decimal import Decimal
 
 from django.apps import apps
@@ -14,6 +15,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from apps.accounting.models import Expense
@@ -86,6 +88,7 @@ from .forms import (
 from .forms_settings import BusinessSettings2026Form, ReceiptSettingsForm
 from .registry import MODEL_MAP
 from . import io_services
+from . import report_services
 
 
 @login_required
@@ -2048,3 +2051,101 @@ def post_grn_to_ledger(request, pk):
     else:
         messages.error(request, f"Could not post GRN: {error}")
     return redirect("webui:simple_grns")
+
+
+def _default_range(request):
+    today = timezone.localdate()
+    start_str = request.GET.get("from")
+    end_str = request.GET.get("to")
+    start = parse_date(start_str) if start_str else today - timedelta(days=30)
+    end = parse_date(end_str) if end_str else today
+    return start or today - timedelta(days=30), end or today
+
+
+@login_required
+def reports_home(request):
+    return render(request, "webui/reports_home.html")
+
+
+@login_required
+def report_profit_loss(request):
+    start, end = _default_range(request)
+    data = report_services.profit_and_loss(start, end)
+    return render(request, "webui/report_profit_loss.html", {
+        "data": data, "from_date": start, "to_date": end,
+    })
+
+
+@login_required
+def report_trial_balance(request):
+    start, end = _default_range(request)
+    data = report_services.trial_balance(start, end)
+    return render(request, "webui/report_trial_balance.html", {
+        "data": data, "from_date": start, "to_date": end,
+    })
+
+
+@login_required
+def report_balance_sheet(request):
+    end_str = request.GET.get("to")
+    as_of = parse_date(end_str) if end_str else timezone.localdate()
+    as_of = as_of or timezone.localdate()
+    data = report_services.balance_sheet(as_of)
+    return render(request, "webui/report_balance_sheet.html", {
+        "data": data, "as_of": as_of,
+    })
+
+
+@login_required
+def report_cash_summary(request):
+    start, end = _default_range(request)
+    data = report_services.cash_summary(start, end)
+    return render(request, "webui/report_cash_summary.html", {
+        "data": data, "from_date": start, "to_date": end,
+    })
+
+
+@login_required
+def report_customer_balances(request):
+    rows = report_services.customer_balances()
+    return render(request, "webui/report_customer_balances.html", {"rows": rows})
+
+
+@login_required
+def report_supplier_balances(request):
+    rows = report_services.supplier_balances()
+    return render(request, "webui/report_supplier_balances.html", {"rows": rows})
+
+
+@login_required
+def report_sales_summary(request):
+    start, end = _default_range(request)
+    data = report_services.sales_summary(start, end)
+    return render(request, "webui/report_sales_summary.html", {
+        "data": data, "from_date": start, "to_date": end,
+    })
+
+
+@login_required
+def report_stock_valuation(request):
+    data = report_services.stock_valuation()
+    return render(request, "webui/report_stock_valuation.html", {"data": data})
+
+
+@login_required
+def report_expiry(request):
+    try:
+        days = int(request.GET.get("days") or 90)
+    except (TypeError, ValueError):
+        days = 90
+    batches = report_services.expiry_report(days)
+    return render(request, "webui/report_expiry.html", {
+        "batches": batches,
+        "days": days,
+    })
+
+
+@login_required
+def report_reorder(request):
+    products = report_services.reorder_report()
+    return render(request, "webui/report_reorder.html", {"products": products})

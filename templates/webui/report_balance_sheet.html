@@ -1,0 +1,11 @@
+{% extends "base_app.html" %}
+{% block title %}Balance Sheet — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Balance Sheet{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Balance Sheet (as of {{ as_of|date:"d M Y" }})</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<form class="d-flex gap-2 mb-4 flex-wrap no-print" method="get"><input type="date" name="to" value="{{ as_of|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><button type="submit" class="btn-ma">As of</button></form>
+<div class="row g-3"><div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">Assets</h2>{% for row in data.assets %}<div class="d-flex justify-content-between"><span>{{ row.name }}</span><strong>{{ row.debit|floatformat:2 }}</strong></div>{% endfor %}<hr><strong>Total: {{ data.total_assets|floatformat:2 }}</strong></div></div><div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">Liabilities &amp; Equity</h2><strong>Liabilities: {{ data.total_liabilities|floatformat:2 }}</strong><br><strong>Equity: {{ data.total_equity|floatformat:2 }}</strong><br><span>Retained earnings: {{ data.retained_earnings|floatformat:2 }}</span></div></div></div>
+{% endblock %}

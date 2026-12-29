@@ -96,6 +96,11 @@
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
             Expenses
         </a>
+        <a class="ma-nav-link {% if 'report' in request.resolver_match.url_name or request.resolver_match.url_name == 'reports_home' %}active{% endif %}"
+           href="{% url 'webui:reports_home' %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6H5v6h4zm0 0V9h4v10H9zm4 0V5h6v14h-6z"/></svg>
+            Reports
+        </a>
 
         <div class="ma-nav-label">Settings</div>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'business_settings' %}active{% endif %}"

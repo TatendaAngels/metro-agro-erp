@@ -4,6 +4,17 @@ from . import views
 app_name = "webui"
 
 urlpatterns = [
+    path("shop/reports/", views.reports_home, name="reports_home"),
+    path("shop/reports/profit-loss/", views.report_profit_loss, name="report_profit_loss"),
+    path("shop/reports/trial-balance/", views.report_trial_balance, name="report_trial_balance"),
+    path("shop/reports/balance-sheet/", views.report_balance_sheet, name="report_balance_sheet"),
+    path("shop/reports/cash-summary/", views.report_cash_summary, name="report_cash_summary"),
+    path("shop/reports/customer-balances/", views.report_customer_balances, name="report_customer_balances"),
+    path("shop/reports/supplier-balances/", views.report_supplier_balances, name="report_supplier_balances"),
+    path("shop/reports/sales-summary/", views.report_sales_summary, name="report_sales_summary"),
+    path("shop/reports/stock-valuation/", views.report_stock_valuation, name="report_stock_valuation"),
+    path("shop/reports/expiry/", views.report_expiry, name="report_expiry"),
+    path("shop/reports/reorder/", views.report_reorder, name="report_reorder"),
     path("business-settings/", views.business_settings_2026, name="business_settings"),
     path("transfer/<int:pk>/dispatch/", views.transfer_dispatch, name="transfer_dispatch"),
     path("transfer/<int:pk>/receive/", views.transfer_receive, name="transfer_receive"),

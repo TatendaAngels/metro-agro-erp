@@ -1,0 +1,11 @@
+{% extends "base_app.html" %}
+{% block title %}Expiry Report — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Expiry Report (next {{ days }} days){% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Expiry Report (next {{ days }} days)</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<form class="d-flex gap-2 mb-4 no-print" method="get"><input class="ma-input" type="number" name="days" min="0" value="{{ days }}" style="max-width:140px;"><button class="btn-ma">Update</button></form>
+<div class="ma-card p-0"><table class="ma-table"><thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Remaining</th></tr></thead><tbody>{% for batch in batches %}<tr><td>{{ batch.product.name }}</td><td>{{ batch.batch_number }}</td><td>{{ batch.expiry_date|date:'d M Y' }}</td><td>{{ batch.quantity_remaining|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="4">No batches expiring within this period</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

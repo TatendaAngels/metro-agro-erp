@@ -1,0 +1,10 @@
+{% extends "base_app.html" %}
+{% block title %}Stock Valuation — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Stock Valuation{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Stock Valuation &mdash; {% now "d M Y H:i" %}</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<div class="ma-card p-0"><table class="ma-table"><thead><tr><th>Product</th><th>Quantity</th><th>Cost</th><th>Value</th></tr></thead><tbody>{% for row in data.rows %}<tr><td>{{ row.product.name }}</td><td>{{ row.qty|floatformat:3 }}</td><td>{{ row.cost|floatformat:2 }}</td><td>{{ row.value|floatformat:2 }}</td></tr>{% endfor %}<tr><th colspan="3">Total</th><th>{{ data.total_value|floatformat:2 }}</th></tr></tbody></table></div>
+{% endblock %}

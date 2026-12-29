@@ -1,0 +1,10 @@
+{% extends "base_app.html" %}
+{% block title %}Supplier Balances — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Supplier Balances{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Supplier Balances &mdash; {% now "d M Y H:i" %}</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<div class="ma-card p-0"><table class="ma-table"><thead><tr><th>Supplier</th><th>Invoice</th><th>Balance</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.supplier.name }}</td><td>{{ row.invoice.invoice_number }}</td><td>{{ row.balance|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3">No outstanding supplier invoices</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base_app.html" %}
+{% block title %}Reports — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block content %}
+<div class="row g-3">
+    <div class="col-md-4"><a href="{% url 'webui:report_profit_loss' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Profit &amp; Loss</h3><p class="text-muted small mb-0">Sales vs expenses for a period.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_trial_balance' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Trial Balance</h3><p class="text-muted small mb-0">All account debits and credits.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_balance_sheet' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Balance Sheet</h3><p class="text-muted small mb-0">Assets, liabilities, equity.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_cash_summary' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Cash Summary</h3><p class="text-muted small mb-0">Money in vs money out.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_customer_balances' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Customer Balances</h3><p class="text-muted small mb-0">Who owes us money.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_supplier_balances' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Supplier Balances</h3><p class="text-muted small mb-0">Who we owe money.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_sales_summary' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Sales Summary</h3><p class="text-muted small mb-0">Sales by product and cashier.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_stock_valuation' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Stock Valuation</h3><p class="text-muted small mb-0">Total value of inventory at cost.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_expiry' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Expiry Report</h3><p class="text-muted small mb-0">Batches expiring soon.</p></a></div>
+    <div class="col-md-4"><a href="{% url 'webui:report_reorder' %}" class="ma-card d-block text-decoration-none" style="padding:20px;"><h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">Reorder Report</h3><p class="text-muted small mb-0">Products that need restocking.</p></a></div>
+</div>
+{% endblock %}

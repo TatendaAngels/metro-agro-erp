@@ -1,0 +1,10 @@
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div>
+        {% if subtitle %}
+            <div class="text-muted small">{{ subtitle }}</div>
+        {% else %}
+            <h2 class="ma-card-title" style="margin:0;">{% block report_title %}{% endblock %}</h2>
+        {% endif %}
+    </div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>

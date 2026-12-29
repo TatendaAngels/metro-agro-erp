@@ -1,0 +1,12 @@
+{% extends "base_app.html" %}
+{% block title %}Sales Summary — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Sales Summary{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Sales Summary ({{ from_date|date:"d M Y" }} &mdash; {{ to_date|date:"d M Y" }})</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<form class="d-flex gap-2 mb-4 flex-wrap no-print" method="get"><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><button type="submit" class="btn-ma">Update</button></form>
+<div class="ma-card p-3 mb-3"><strong>{{ data.count }}</strong> sales totaling <strong>{{ data.total|floatformat:2 }}</strong></div>
+<div class="row g-3"><div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">By Product</h2>{% for row in data.by_product %}<div class="d-flex justify-content-between"><span>{{ row.product__name }}</span><strong>{{ row.total|floatformat:2 }}</strong></div>{% endfor %}</div></div><div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">By Cashier</h2>{% for row in data.by_cashier %}<div class="d-flex justify-content-between"><span>{{ row.cashier__full_name|default:row.cashier__email }}</span><strong>{{ row.total|floatformat:2 }}</strong></div>{% endfor %}</div></div></div>
+{% endblock %}

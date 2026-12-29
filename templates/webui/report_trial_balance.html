@@ -1,0 +1,11 @@
+{% extends "base_app.html" %}
+{% block title %}Trial Balance — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Trial Balance{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Trial Balance ({{ from_date|date:"d M Y" }} &mdash; {{ to_date|date:"d M Y" }})</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<form class="d-flex gap-2 mb-4 flex-wrap no-print" method="get"><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><button type="submit" class="btn-ma">Update</button></form>
+<div class="ma-card p-0"><table class="ma-table"><thead><tr><th>Account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{% for row in data.rows %}<tr><td>{{ row.code }} {{ row.name }}</td><td>{{ row.debit|floatformat:2 }}</td><td>{{ row.credit|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3">No posted transactions</td></tr>{% endfor %}<tr><th>Totals</th><th>{{ data.total_debit|floatformat:2 }}</th><th>{{ data.total_credit|floatformat:2 }}</th></tr></tbody></table></div>
+{% endblock %}

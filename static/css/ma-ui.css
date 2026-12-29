@@ -456,3 +456,38 @@ p { margin: 0 0 1rem 0; }
     border-color: rgba(239,68,68,0.45) !important;
     color: #fff !important;
 }
+
+/* ---------- Print / Save as PDF for report pages ---------- */
+@media print {
+    .ma-sidebar,
+    .ma-topbar,
+    .ma-print-hide,
+    .no-print {
+        display: none !important;
+    }
+    .ma-main {
+        margin-left: 0 !important;
+    }
+    .ma-content {
+        padding: 0 !important;
+        max-width: 100% !important;
+    }
+    body.ma-body {
+        background: #fff !important;
+    }
+    .ma-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 0 !important;
+        break-inside: avoid;
+    }
+    .ma-kpi {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+    }
+    .ma-kpi::before { display: none !important; }
+    .ma-table thead { display: table-header-group; }
+    .ma-table tr { break-inside: avoid; }
+    a { color: #0f172a !important; text-decoration: none !important; }
+    .btn-ma, .btn-ma-ghost, .btn-ma-amber, .btn-ma-danger { display: none !important; }
+}

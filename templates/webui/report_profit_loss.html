@@ -1,0 +1,14 @@
+{% extends "base_app.html" %}
+{% block title %}Profit &amp; Loss — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Profit &amp; Loss{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div class="text-muted small">Profit &amp; Loss ({{ from_date|date:"d M Y" }} &mdash; {{ to_date|date:"d M Y" }})</div>
+    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+</div>
+<form class="d-flex gap-2 mb-4 flex-wrap no-print" method="get"><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><button type="submit" class="btn-ma">Update</button><a href="{% url 'webui:reports_home' %}" class="btn-ma-ghost">&#x2190; Reports</a></form>
+<div class="row g-3">
+<div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">Income</h2><table class="ma-table"><tbody>{% for row in data.income %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.credit|floatformat:2 }}</td></tr>{% empty %}<tr><td>No income recorded</td></tr>{% endfor %}</tbody></table><strong>Total: {{ data.total_income|floatformat:2 }}</strong></div></div>
+<div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">Expenses</h2><table class="ma-table"><tbody>{% for row in data.expense %}<tr><td>{{ row.code }} {{ row.name }}</td><td class="text-end">{{ row.debit|floatformat:2 }}</td></tr>{% empty %}<tr><td>No expenses recorded</td></tr>{% endfor %}</tbody></table><strong>Total: {{ data.total_expense|floatformat:2 }}</strong></div></div>
+</div><div class="ma-card p-3 mt-3"><strong>Net Profit:</strong> {{ data.net_profit|floatformat:2 }}</div>
+{% endblock %}
