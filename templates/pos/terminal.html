@@ -80,7 +80,8 @@
                 {% endfor %}
             </select>
             <label class="form-label small text-muted">Amount Received</label>
-            <input id="pos-amount" type="number" step="0.01" class="ma-input mb-3" placeholder="0.00">
+            <input id="pos-amount" type="number" step="0.01" min="0" class="ma-input mb-1" placeholder="Leave blank = exact total">
+            <div id="pos-payment-feedback" class="small mb-3" style="min-height:18px;"></div>
 
             <button class="btn-ma w-100 py-3" onclick="checkout()">Complete Sale (F4)</button>
             <div class="d-flex gap-2 mt-3">
@@ -257,6 +258,7 @@ function renderCart() {
     document.getElementById("cart-subtotal").textContent = money(subtotal);
     document.getElementById("cart-tax").textContent = money(tax);
     document.getElementById("cart-total").textContent = money(total);
+    if (typeof updatePaymentFeedback === "function") updatePaymentFeedback();
 }
 function updateQty(idx, val) {
     const q = parseFloat(val);
@@ -265,23 +267,115 @@ function updateQty(idx, val) {
 }
 function removeItem(idx) { cart.splice(idx, 1); renderCart(); }
 function clearCart() { if (confirm("Clear current cart?")) { cart = []; renderCart(); } }
+
+function getCartTotal() {
+    return cart.reduce((s, i) => s + i.unit_price * i.quantity * (1 + i.tax_rate / 100), 0);
+}
+
+function updatePaymentFeedback() {
+    const total = getCartTotal();
+    const method = document.getElementById("pos-payment-method").value;
+    const customerId = document.getElementById("pos-customer").value;
+    const amountInput = document.getElementById("pos-amount");
+    const raw = amountInput.value.trim();
+    const received = raw === "" ? total : parseFloat(raw);
+    const fb = document.getElementById("pos-payment-feedback");
+    const btn = document.querySelector('button[onclick="checkout()"]');
+
+    if (!fb) return;
+
+    if (total <= 0) {
+        fb.innerHTML = "";
+        if (btn) btn.disabled = false;
+        return;
+    }
+
+    if (isNaN(received) || received < 0) {
+        fb.innerHTML = `<span class="text-danger">Enter a valid amount.</span>`;
+        if (btn) btn.disabled = true;
+        return;
+    }
+
+    const diff = received - total;
+
+    if (method === "credit") {
+        if (!customerId) {
+            fb.innerHTML = `<span class="text-danger">Credit sales require a customer to be selected.</span>`;
+            if (btn) btn.disabled = true;
+            return;
+        }
+        if (received > total) {
+            fb.innerHTML = `<span class="text-danger">For credit sales, amount cannot exceed total.</span>`;
+            if (btn) btn.disabled = true;
+            return;
+        }
+        const onAccount = total - received;
+        fb.innerHTML = `<span class="text-success">Credit sale: ${money(received)} paid now, ${money(onAccount)} on customer account.</span>`;
+        if (btn) btn.disabled = false;
+        return;
+    }
+
+    if (diff < -0.001) {
+        fb.innerHTML = `<span class="text-danger">Amount received is less than total. Short by ${money(Math.abs(diff))}.</span>`;
+        if (btn) btn.disabled = true;
+    } else if (Math.abs(diff) <= 0.001) {
+        fb.innerHTML = `<span class="text-success">Exact payment.</span>`;
+        if (btn) btn.disabled = false;
+    } else {
+        fb.innerHTML = `<span class="text-success">Change due: <strong>${money(diff)}</strong></span>`;
+        if (btn) btn.disabled = false;
+    }
+}
+
 async function checkout() {
     if (!cart.length) { showMsg("Cart is empty.", "danger"); return; }
-    const amount = parseFloat(document.getElementById("pos-amount").value || "0");
+
+    const total = getCartTotal();
     const method = document.getElementById("pos-payment-method").value;
     const customerId = document.getElementById("pos-customer").value || null;
-    const total = cart.reduce((s, i) => s + i.unit_price * i.quantity * (1 + i.tax_rate / 100), 0);
-    const payAmount = amount > 0 ? amount : total;
-    const clientUuid = crypto.randomUUID ? crypto.randomUUID() : "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    const amountInput = document.getElementById("pos-amount");
+    const raw = amountInput.value.trim();
+    const received = raw === "" ? total : parseFloat(raw);
+
+    if (isNaN(received) || received < 0) {
+        showMsg("Enter a valid amount received.", "danger");
+        return;
+    }
+
+    if (method === "credit") {
+        if (!customerId) {
+            showMsg("Credit sale requires selecting a customer first.", "danger");
+            return;
+        }
+        if (received > total) {
+            showMsg("For credit sales, amount received cannot be more than the total.", "danger");
+            return;
+        }
+    } else if (received < total - 0.001) {
+        showMsg(`Amount received (${money(received)}) is less than total (${money(total)}). Short by ${money(total - received)}.`, "danger");
+        return;
+    }
+
+    const clientUuid = crypto.randomUUID
+        ? crypto.randomUUID()
+        : "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2);
 
     const payload = {
         client_transaction_uuid: clientUuid,
         customer_id: customerId,
-        items: cart.map(i => ({product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price, tax_rate: i.tax_rate})),
-        payments: [{method, amount: payAmount}],
+        items: cart.map(i => ({
+            product_id: i.product_id,
+            quantity: i.quantity,
+            unit_price: i.unit_price,
+            tax_rate: i.tax_rate
+        })),
+        payments: [{method: method, amount: received}],
     };
 
-    if (!navigator.onLine) { await saveOfflineSale(payload, total, payAmount); return; }
+    if (!navigator.onLine) {
+        await saveOfflineSale(payload, total, received);
+        return;
+    }
     try {
         const res = await fetch("{% url 'pos:checkout' %}", {
             method: "POST",
@@ -290,8 +384,10 @@ async function checkout() {
         });
         const data = await res.json();
         if (data.ok) {
-            cart = []; renderCart();
-            document.getElementById("pos-amount").value = "";
+            cart = [];
+            renderCart();
+            amountInput.value = "";
+            updatePaymentFeedback();
             await cacheCatalogFromServer();
             renderProductGrid(cachedProducts);
             showReceiptModal(data.sale_id, data.sale_number, data.change_due);
@@ -299,7 +395,7 @@ async function checkout() {
             showMsg(data.error || "Checkout failed.", "danger");
         }
     } catch (err) {
-        await saveOfflineSale(payload, total, payAmount);
+        await saveOfflineSale(payload, total, received);
     }
 }
 async function saveOfflineSale(payload, total, payAmount) {
@@ -359,6 +455,9 @@ document.addEventListener("keydown", (e) => {
 });
 const searchInput = document.getElementById("pos-search");
 let searchTimer = null;
+document.getElementById("pos-amount").addEventListener("input", updatePaymentFeedback);
+document.getElementById("pos-payment-method").addEventListener("change", updatePaymentFeedback);
+document.getElementById("pos-customer").addEventListener("change", updatePaymentFeedback);
 searchInput.addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(async () => {

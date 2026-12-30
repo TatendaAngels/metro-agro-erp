@@ -24,13 +24,22 @@ class TodayDashboardTests(TestCase):
         self.unit = UnitOfMeasure.objects.create(name="Kilogram", code="kg")
         self.client.force_login(self.user)
 
-    def make_sale(self, *, number, branch, status=Sale.STATUS_COMPLETED, total):
+    def make_sale(
+        self,
+        *,
+        number,
+        branch,
+        status=Sale.STATUS_COMPLETED,
+        total,
+        change_due=Decimal("0.00"),
+    ):
         return Sale.objects.create(
             sale_number=number,
             branch=branch,
             cashier=self.user,
             status=status,
             total=total,
+            change_due=change_due,
             created_at=timezone.now(),
         )
 
@@ -39,6 +48,7 @@ class TodayDashboardTests(TestCase):
             number="TODAY-MAIN-1",
             branch=self.branch,
             total=Decimal("100.00"),
+            change_due=Decimal("5.00"),
         )
         SalePayment.objects.create(
             sale=sale,
@@ -54,6 +64,11 @@ class TodayDashboardTests(TestCase):
             sale=sale,
             method=SalePayment.METHOD_CARD,
             amount=Decimal("10.00"),
+        )
+        SalePayment.objects.create(
+            sale=sale,
+            method=SalePayment.METHOD_BANK,
+            amount=Decimal("4.00"),
         )
         SalePayment.objects.create(
             sale=sale,
@@ -93,9 +108,11 @@ class TodayDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["total_sales"], Decimal("100.00"))
         self.assertEqual(response.context["sales_count"], 1)
-        self.assertEqual(response.context["cash_total"], Decimal("30.00"))
+        self.assertEqual(response.context["cash_total"], Decimal("25.00"))
+        self.assertEqual(response.context["cash_gross"], Decimal("30.00"))
+        self.assertEqual(response.context["change_given"], Decimal("5.00"))
         self.assertEqual(response.context["ecocash_total"], Decimal("20.00"))
-        self.assertEqual(response.context["card_total"], Decimal("10.00"))
+        self.assertEqual(response.context["card_total"], Decimal("14.00"))
         self.assertEqual(response.context["credit_total"], Decimal("40.00"))
         self.assertContains(response, "Today at a Glance")
         self.assertContains(response, low_stock.name)

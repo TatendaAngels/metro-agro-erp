@@ -30,36 +30,36 @@
     </div>
 </div>
 
-<div class="ma-kpi-grid">
-    <div class="ma-kpi">
-        <div class="ma-kpi-label">Today's Sales</div>
-        <div class="ma-kpi-value">{{ today_sales|money:business.default_currency }}</div>
-        <div class="ma-kpi-sub">{{ today_count }} transaction{{ today_count|pluralize }}</div>
+<div class="kpi-strip">
+    <div class="kpi">
+        <div class="kpi-label">Today's Sales</div>
+        <div class="kpi-value">{{ today_sales|money:business.default_currency }}</div>
+        <div class="kpi-sub">{{ today_count }} transaction{{ today_count|pluralize }}</div>
     </div>
-    <div class="ma-kpi">
-        <div class="ma-kpi-label">Period Sales ({{ days }}d)</div>
-        <div class="ma-kpi-value">{{ period_sales|money:business.default_currency }}</div>
-        <div class="ma-kpi-sub">{{ period_count }} transaction{{ period_count|pluralize }}</div>
+    <div class="kpi">
+        <div class="kpi-label">Period Sales ({{ days }}d)</div>
+        <div class="kpi-value">{{ period_sales|money:business.default_currency }}</div>
+        <div class="kpi-sub">{{ period_count }} transaction{{ period_count|pluralize }}</div>
     </div>
-    <div class="ma-kpi">
-        <div class="ma-kpi-label">Gross Profit ({{ days }}d)</div>
-        <div class="ma-kpi-value">{{ gross_profit|money:business.default_currency }}</div>
-        <div class="ma-kpi-sub">Sales minus COGS</div>
+    <div class="kpi">
+        <div class="kpi-label">Gross Profit ({{ days }}d)</div>
+        <div class="kpi-value">{{ gross_profit|money:business.default_currency }}</div>
+        <div class="kpi-sub">Sales minus COGS</div>
     </div>
-    <div class="ma-kpi">
-        <div class="ma-kpi-label">Inventory Value</div>
-        <div class="ma-kpi-value">{{ inventory_value|money:business.default_currency }}</div>
-        <div class="ma-kpi-sub">At purchase cost</div>
+    <div class="kpi">
+        <div class="kpi-label">Inventory Value</div>
+        <div class="kpi-value">{{ inventory_value|money:business.default_currency }}</div>
+        <div class="kpi-sub">At purchase cost</div>
     </div>
-    <div class="ma-kpi">
-        <div class="ma-kpi-label">Customer Receivables</div>
-        <div class="ma-kpi-value">{{ customer_balance|money:business.default_currency }}</div>
-        <div class="ma-kpi-sub">Outstanding credit sales</div>
+    <div class="kpi">
+        <div class="kpi-label">Customer Receivables</div>
+        <div class="kpi-value">{{ customer_balance|money:business.default_currency }}</div>
+        <div class="kpi-sub">Outstanding credit</div>
     </div>
-    <div class="ma-kpi">
-        <div class="ma-kpi-label">Supplier Payables</div>
-        <div class="ma-kpi-value">{{ supplier_balance|money:business.default_currency }}</div>
-        <div class="ma-kpi-sub">Unpaid supplier invoices</div>
+    <div class="kpi">
+        <div class="kpi-label">Supplier Payables</div>
+        <div class="kpi-value">{{ supplier_balance|money:business.default_currency }}</div>
+        <div class="kpi-sub">Unpaid invoices</div>
     </div>
 </div>
 

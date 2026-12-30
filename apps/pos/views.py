@@ -1,5 +1,5 @@
 import json
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from django.conf import settings
@@ -133,6 +133,50 @@ def pos_checkout(request):
             })
 
         customer = Customer.objects.filter(pk=customer_id).first() if customer_id else None
+
+        total_cart = Decimal("0.00")
+        for item in resolved_items:
+            gross = (item["unit_price"] * item["quantity"]).quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP,
+            )
+            discount = (item["discount"] or Decimal("0")).quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP,
+            )
+            tax_rate = item["tax_rate"] or Decimal("0")
+            taxable = gross - discount
+            tax = (taxable * tax_rate / Decimal("100")).quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP,
+            )
+            total_cart += taxable + tax
+
+        paid_total = sum(
+            (payment["amount"] for payment in resolved_payments),
+            Decimal("0.00"),
+        )
+        has_credit = any(
+            payment["method"] == SalePayment.METHOD_CREDIT
+            for payment in resolved_payments
+        )
+
+        if has_credit:
+            if not customer:
+                return JsonResponse(
+                    {"ok": False, "error": "Credit sales require a customer."},
+                    status=400,
+                )
+            if paid_total > total_cart + Decimal("0.01"):
+                return JsonResponse(
+                    {"ok": False, "error": "Credit amount cannot exceed total."},
+                    status=400,
+                )
+        elif paid_total < total_cart - Decimal("0.01"):
+            return JsonResponse(
+                {"ok": False, "error": "Amount received is less than total."},
+                status=400,
+            )
 
         sale = create_sale(
             branch=branch,

@@ -124,14 +124,22 @@ def today_home(request):
     if branch_id:
         payments_today = payments_today.filter(sale__branch_id=branch_id)
 
-    cash_total = payments_today.filter(
-        method=SalePayment.METHOD_CASH
-    ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+    cash_payments = payments_today.filter(method=SalePayment.METHOD_CASH)
+    cash_gross = cash_payments.aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+
+    change_given = Decimal("0.00")
+    for sale in sales_today.select_related():
+        change_given += sale.change_due or Decimal("0.00")
+
+    cash_net = max(Decimal("0.00"), cash_gross - change_given)
     ecocash_total = payments_today.filter(
         method=SalePayment.METHOD_ECOCASH
     ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
     card_total = payments_today.filter(
         method=SalePayment.METHOD_CARD
+    ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+    bank_total = payments_today.filter(
+        method=SalePayment.METHOD_BANK
     ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
     credit_total = payments_today.filter(
         method=SalePayment.METHOD_CREDIT
@@ -151,9 +159,11 @@ def today_home(request):
         "today": today,
         "total_sales": total_sales,
         "sales_count": sales_count,
-        "cash_total": cash_total,
+        "cash_total": cash_net,
+        "cash_gross": cash_gross,
+        "change_given": change_given,
         "ecocash_total": ecocash_total,
-        "card_total": card_total,
+        "card_total": card_total + bank_total,
         "credit_total": credit_total,
         "low_stock": low_stock,
         "out_of_stock": out_of_stock,
