@@ -1,10 +1,12 @@
 {% extends "base_app.html" %}
+{% load static %}
 {% block title %}Reorder Report — METRO AGRO HARDWARE{% endblock %}
 {% block page_title %}Reorder Report{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
-    <div class="text-muted small">Reorder Report &mdash; {% now "d M Y H:i" %}</div>
-    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+<div class="report-actions no-print"><a href="{% url 'webui:reports_home' %}" class="btn-ma-ghost btn-ma-sm">← All Reports</a><button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button></div>
+<div class="report-shell">
+<div class="report-header"><div class="report-brand"><img src="{% static 'img/logo.jpg' %}" alt=""><div><div class="report-brand-name">{{ business.business_name|default:"METRO AGRO HARDWARE" }}</div><div class="report-brand-sub">{{ business.address|default:"" }}</div></div></div><div class="report-meta"><h1 class="report-title">Reorder / Low Stock Report</h1><div class="report-period">As of {% now "d M Y H:i" %}</div></div></div>
+<div class="report-section"><h3 class="report-section-title">Products Needing Reorder</h3><table class="report-table"><thead><tr><th>Product</th><th>Code</th><th>Category</th><th class="num" style="width:120px;">Current Stock</th><th class="num" style="width:140px;">Reorder Level</th></tr></thead><tbody>{% for p in products %}<tr><td>{{ p.name }}</td><td>{{ p.sku }}</td><td>{{ p.category.name }}</td><td class="num">{{ p.stock_on_hand|floatformat:"-3" }} {{ p.unit.code }}</td><td class="num">{{ p.reorder_level|floatformat:"-3" }}</td></tr>{% empty %}<tr><td colspan="5">All stock levels are above reorder thresholds.</td></tr>{% endfor %}</tbody></table></div>
+<div class="report-signoff"><div class="sig">Prepared By<div class="sig-line"></div></div><div class="sig">Reviewed By<div class="sig-line"></div></div><div class="sig">Date<div class="sig-line"></div></div></div>
 </div>
-<div class="ma-card p-0"><table class="ma-table"><thead><tr><th>Product</th><th>SKU</th><th>In Stock</th><th>Reorder Level</th></tr></thead><tbody>{% for product in products %}<tr><td>{{ product.name }}</td><td>{{ product.sku }}</td><td>{{ product.stock_on_hand|floatformat:3 }}</td><td>{{ product.reorder_level|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="4">No products need reordering</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

@@ -1,11 +1,14 @@
 {% extends "base_app.html" %}
+{% load static %}
 {% block title %}Cash Summary — METRO AGRO HARDWARE{% endblock %}
 {% block page_title %}Cash Summary{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
-    <div class="text-muted small">Cash Summary ({{ from_date|date:"d M Y" }} &mdash; {{ to_date|date:"d M Y" }})</div>
-    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+<div class="report-actions no-print"><a href="{% url 'webui:reports_home' %}" class="btn-ma-ghost btn-ma-sm">← All Reports</a><button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button></div>
+<div class="report-shell">
+<div class="report-header"><div class="report-brand"><img src="{% static 'img/logo.jpg' %}" alt=""><div><div class="report-brand-name">{{ business.business_name|default:"METRO AGRO HARDWARE" }}</div><div class="report-brand-sub">{{ business.address|default:"" }}</div></div></div><div class="report-meta"><h1 class="report-title">Cash Flow Summary</h1><div class="report-period">Period: {{ from_date|date:"d M Y" }} — {{ to_date|date:"d M Y" }}</div><div class="report-generated">Generated: {% now "d M Y H:i" %}</div></div></div>
+<form method="get" class="report-filters no-print"><div><label>From</label><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}"></div><div><label>To</label><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}"></div><button type="submit">Apply</button></form>
+<div class="report-kpi-row"><div class="report-kpi"><div class="report-kpi-label">Cash In</div><div class="report-kpi-value">{{ data.cash_in|floatformat:2 }}</div></div><div class="report-kpi"><div class="report-kpi-label">Expenses</div><div class="report-kpi-value">{{ data.expenses|floatformat:2 }}</div></div><div class="report-kpi"><div class="report-kpi-label">Supplier Payments</div><div class="report-kpi-value">{{ data.supplier_payments|floatformat:2 }}</div></div><div class="report-kpi"><div class="report-kpi-label">Net Cash Flow</div><div class="report-kpi-value">{{ data.net|floatformat:2 }}</div></div></div>
+<div class="report-section"><h3 class="report-section-title">Summary</h3><table class="report-table"><tbody><tr><td>Cash received from customers</td><td class="num">{{ data.cash_in|floatformat:2 }}</td></tr><tr><td>Less: Expenses paid</td><td class="num">({{ data.expenses|floatformat:2 }})</td></tr><tr><td>Less: Supplier payments</td><td class="num">({{ data.supplier_payments|floatformat:2 }})</td></tr></tbody><tfoot><tr><td>Net Cash Flow</td><td class="num">{{ data.net|floatformat:2 }}</td></tr></tfoot></table></div>
+<div class="report-signoff"><div class="sig">Prepared By<div class="sig-line"></div></div><div class="sig">Reviewed By<div class="sig-line"></div></div><div class="sig">Date<div class="sig-line"></div></div></div>
 </div>
-<form class="d-flex gap-2 mb-4 flex-wrap no-print" method="get"><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><button type="submit" class="btn-ma">Update</button></form>
-<div class="ma-card p-3"><p>Cash in: <strong>{{ data.cash_in|floatformat:2 }}</strong></p><p>Expenses: <strong>{{ data.expenses|floatformat:2 }}</strong></p><p>Supplier payments: <strong>{{ data.supplier_payments|floatformat:2 }}</strong></p><hr><p>Net: <strong>{{ data.net|floatformat:2 }}</strong></p></div>
 {% endblock %}

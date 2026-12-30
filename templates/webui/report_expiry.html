@@ -1,11 +1,13 @@
 {% extends "base_app.html" %}
+{% load static %}
 {% block title %}Expiry Report — METRO AGRO HARDWARE{% endblock %}
 {% block page_title %}Expiry Report (next {{ days }} days){% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
-    <div class="text-muted small">Expiry Report (next {{ days }} days)</div>
-    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+<div class="report-actions no-print"><a href="{% url 'webui:reports_home' %}" class="btn-ma-ghost btn-ma-sm">← All Reports</a><button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button></div>
+<div class="report-shell">
+<div class="report-header"><div class="report-brand"><img src="{% static 'img/logo.jpg' %}" alt=""><div><div class="report-brand-name">{{ business.business_name|default:"METRO AGRO HARDWARE" }}</div><div class="report-brand-sub">{{ business.address|default:"" }}</div></div></div><div class="report-meta"><h1 class="report-title">Expiry Report</h1><div class="report-period">Batches expiring within {{ days }} days</div><div class="report-generated">Generated: {% now "d M Y H:i" %}</div></div></div>
+<form method="get" class="report-filters no-print"><div><label>Days Ahead</label><input type="number" name="days" value="{{ days }}" min="1" style="width:100px;"></div><button type="submit">Apply</button></form>
+<div class="report-section"><h3 class="report-section-title">Expiring Batches</h3><table class="report-table"><thead><tr><th>Product</th><th>Batch</th><th>Warehouse</th><th>Expiry</th><th class="num" style="width:140px;">Remaining Qty</th></tr></thead><tbody>{% for b in batches %}<tr><td>{{ b.product.name }}</td><td>{{ b.batch_number }}</td><td>{{ b.warehouse.name }}</td><td>{{ b.expiry_date|date:"d M Y" }}</td><td class="num">{{ b.quantity_remaining|floatformat:"-3" }}</td></tr>{% empty %}<tr><td colspan="5">No batches expiring within {{ days }} days.</td></tr>{% endfor %}</tbody></table></div>
+<div class="report-signoff"><div class="sig">Prepared By<div class="sig-line"></div></div><div class="sig">Reviewed By<div class="sig-line"></div></div><div class="sig">Date<div class="sig-line"></div></div></div>
 </div>
-<form class="d-flex gap-2 mb-4 no-print" method="get"><input class="ma-input" type="number" name="days" min="0" value="{{ days }}" style="max-width:140px;"><button class="btn-ma">Update</button></form>
-<div class="ma-card p-0"><table class="ma-table"><thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Remaining</th></tr></thead><tbody>{% for batch in batches %}<tr><td>{{ batch.product.name }}</td><td>{{ batch.batch_number }}</td><td>{{ batch.expiry_date|date:'d M Y' }}</td><td>{{ batch.quantity_remaining|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="4">No batches expiring within this period</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

@@ -1,12 +1,14 @@
 {% extends "base_app.html" %}
+{% load static %}
 {% block title %}Sales Summary — METRO AGRO HARDWARE{% endblock %}
 {% block page_title %}Sales Summary{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
-    <div class="text-muted small">Sales Summary ({{ from_date|date:"d M Y" }} &mdash; {{ to_date|date:"d M Y" }})</div>
-    <button type="button" class="btn-ma" onclick="window.print()">&#x1F5A8; Print / Save as PDF</button>
+<div class="report-actions no-print"><a href="{% url 'webui:reports_home' %}" class="btn-ma-ghost btn-ma-sm">← All Reports</a><button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button></div>
+<div class="report-shell">
+<div class="report-header"><div class="report-brand"><img src="{% static 'img/logo.jpg' %}" alt=""><div><div class="report-brand-name">{{ business.business_name|default:"METRO AGRO HARDWARE" }}</div><div class="report-brand-sub">{{ business.address|default:"" }}</div></div></div><div class="report-meta"><h1 class="report-title">Sales Summary</h1><div class="report-period">{{ from_date|date:"d M Y" }} — {{ to_date|date:"d M Y" }}</div><div class="report-generated">Generated: {% now "d M Y H:i" %}</div></div></div>
+<form method="get" class="report-filters no-print"><div><label>From</label><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}"></div><div><label>To</label><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}"></div><button type="submit">Apply</button></form>
+<div class="report-kpi-row"><div class="report-kpi"><div class="report-kpi-label">Total Sales</div><div class="report-kpi-value">{{ data.total|floatformat:2 }}</div></div><div class="report-kpi"><div class="report-kpi-label">Transactions</div><div class="report-kpi-value">{{ data.count }}</div></div></div>
+<div class="report-section"><h3 class="report-section-title">Sales By Product</h3><table class="report-table"><thead><tr><th>Product</th><th>Code</th><th class="num" style="width:120px;">Qty</th><th class="num" style="width:180px;">Total</th></tr></thead><tbody>{% for p in data.by_product %}<tr><td>{{ p.product__name }}</td><td>{{ p.product__sku }}</td><td class="num">{{ p.qty|floatformat:"-3" }}</td><td class="num">{{ p.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="4">No sales in this period.</td></tr>{% endfor %}</tbody><tfoot><tr><td colspan="3">Total</td><td class="num">{{ data.total|floatformat:2 }}</td></tr></tfoot></table></div>
+<div class="report-signoff"><div class="sig">Prepared By<div class="sig-line"></div></div><div class="sig">Reviewed By<div class="sig-line"></div></div><div class="sig">Date<div class="sig-line"></div></div></div>
 </div>
-<form class="d-flex gap-2 mb-4 flex-wrap no-print" method="get"><input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}" class="ma-input" style="max-width:200px;"><button type="submit" class="btn-ma">Update</button></form>
-<div class="ma-card p-3 mb-3"><strong>{{ data.count }}</strong> sales totaling <strong>{{ data.total|floatformat:2 }}</strong></div>
-<div class="row g-3"><div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">By Product</h2>{% for row in data.by_product %}<div class="d-flex justify-content-between"><span>{{ row.product__name }}</span><strong>{{ row.total|floatformat:2 }}</strong></div>{% endfor %}</div></div><div class="col-md-6"><div class="ma-card p-3"><h2 class="ma-card-title">By Cashier</h2>{% for row in data.by_cashier %}<div class="d-flex justify-content-between"><span>{{ row.cashier__full_name|default:row.cashier__email }}</span><strong>{{ row.total|floatformat:2 }}</strong></div>{% endfor %}</div></div></div>
 {% endblock %}
