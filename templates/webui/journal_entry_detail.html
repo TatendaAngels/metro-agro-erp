@@ -1,0 +1,81 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Journal Entry {{ entry.entry_number }}{% endblock %}
+{% block page_title %}Journal Entry {{ entry.entry_number }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <a href="{% url 'webui:list' slug='journal-entries' %}" class="btn-ma-ghost btn-ma-sm">← Back to Journal Ledger</a>
+    <a href="{% url 'webui:journal_entry_print' pk=entry.pk %}" target="_blank" rel="noopener" class="btn-ma">🖨 Print / Save as PDF</a>
+</div>
+
+<div class="ma-card mb-4" style="max-width: 1100px;">
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="text-muted small text-uppercase">Entry Number</div>
+            <div class="fw-bold">{{ entry.entry_number }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="text-muted small text-uppercase">Date</div>
+            <div class="fw-bold">{{ entry.date|date:"d M Y" }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="text-muted small text-uppercase">Status</div>
+            <div><span class="ma-badge ma-badge-green">{{ entry.get_status_display }}</span></div>
+        </div>
+        <div class="col-md-3">
+            <div class="text-muted small text-uppercase">Reference</div>
+            <div>{{ entry.reference_type }} {{ entry.reference_id }}</div>
+        </div>
+        <div class="col-md-6">
+            <div class="text-muted small text-uppercase">Description</div>
+            <div>{{ entry.description }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="text-muted small text-uppercase">Branch</div>
+            <div>{{ entry.branch.name|default:"—" }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="text-muted small text-uppercase">Created By</div>
+            <div>{% if entry.created_by %}{{ entry.created_by.full_name|default:entry.created_by.email|default:"—" }}{% else %}—{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Account Code</th>
+                    <th>Account Name</th>
+                    <th>Description</th>
+                    <th style="text-align:right;">Debit</th>
+                    <th style="text-align:right;">Credit</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in entry.lines.all %}
+                <tr>
+                    <td class="fw-semibold">{{ line.account.code }}</td>
+                    <td>{{ line.account.name }}</td>
+                    <td>{{ line.description|default:"—" }}</td>
+                    <td style="text-align:right;" class="fw-bold">{{ line.debit|floatformat:2 }}</td>
+                    <td style="text-align:right;" class="fw-bold">{{ line.credit|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr style="font-weight:800;">
+                    <td colspan="3" style="text-align:right;">Totals</td>
+                    <td style="text-align:right;">{{ entry.total_debit|floatformat:2 }}</td>
+                    <td style="text-align:right;">{{ entry.total_credit|floatformat:2 }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    {% if entry.total_debit != entry.total_credit %}
+        <div class="alert alert-danger mt-3 mb-0">Warning: this entry is not balanced.</div>
+    {% endif %}
+</div>
+{% endblock %}

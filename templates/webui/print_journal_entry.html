@@ -1,0 +1,101 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Journal Entry {{ entry.entry_number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; font-family: Inter, -apple-system, Segoe UI, sans-serif; background: #e2e8f0; color: #0f172a; }
+        .toolbar { background: #0f2318; color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; }
+        .toolbar button { background: #10b981; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+        .toolbar button.ghost { background: transparent; border: 1px solid rgba(255,255,255,.3); }
+        .stage { display: flex; justify-content: center; padding: 24px 12px; }
+        .sheet { background: #fff; width: 210mm; min-height: 280mm; padding: 18mm 16mm; box-shadow: 0 10px 30px rgba(15,23,42,.18); font-size: 13px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1d6b43; padding-bottom: 12px; margin-bottom: 18px; }
+        .brand { display: flex; gap: 12px; align-items: center; }
+        .brand img { height: 52px; }
+        .brand h1 { margin: 0; font-size: 20px; color: #123222; }
+        .brand small { display: block; color: #64748b; }
+        .doc-title h2 { margin: 0; font-size: 22px; color: #123222; letter-spacing: 1px; text-align: right; }
+        .doc-title .num { color: #1d6b43; font-weight: 700; text-align: right; }
+        .meta { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+        .meta p { margin: 2px 0; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+        thead th { background: #f1f5f9; text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 2px solid #cbd5e1; }
+        tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+        tfoot td { padding: 10px 12px; font-weight: 800; border-top: 2px solid #0f172a; font-family: 'Courier New', monospace; }
+        .num { text-align: right; font-family: 'Courier New', monospace; }
+        @media print { body { background: #fff; } .toolbar { display: none !important; } .stage { padding: 0; } .sheet { box-shadow: none; width: 100%; padding: 12mm; } }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <div><strong>Journal Entry {{ entry.entry_number }}</strong></div>
+    <div style="display:flex; gap:8px;">
+        <button onclick="window.print()">🖨 Print / Save as PDF</button>
+        <button class="ghost" onclick="window.close()">Close</button>
+    </div>
+</div>
+
+<div class="stage">
+    <div class="sheet">
+        <div class="header">
+            <div class="brand">
+                <img src="{% static 'img/logo.jpg' %}" alt="">
+                <div>
+                    <h1>{{ biz.business_name|default:"METRO AGRO HARDWARE" }}</h1>
+                    <small>{{ biz.address }}</small>
+                </div>
+            </div>
+            <div class="doc-title">
+                <h2>JOURNAL ENTRY</h2>
+                <div class="num">{{ entry.entry_number }}</div>
+            </div>
+        </div>
+
+        <div class="meta">
+            <div>
+                <p><strong>Date:</strong> {{ entry.date|date:"d M Y" }}</p>
+                <p><strong>Status:</strong> {{ entry.get_status_display }}</p>
+                <p><strong>Reference:</strong> {{ entry.reference_type }} {{ entry.reference_id }}</p>
+            </div>
+            <div style="text-align:right;">
+                <p><strong>Branch:</strong> {{ entry.branch.name|default:"—" }}</p>
+                <p><strong>Description:</strong> {{ entry.description }}</p>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Account</th>
+                    <th>Description</th>
+                    <th class="num">Debit</th>
+                    <th class="num">Credit</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in entry.lines.all %}
+                <tr>
+                    <td>{{ line.account.code }}</td>
+                    <td>{{ line.account.name }}</td>
+                    <td>{{ line.description|default:"—" }}</td>
+                    <td class="num">{{ line.debit|floatformat:2 }}</td>
+                    <td class="num">{{ line.credit|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3" style="text-align:right;">Totals</td>
+                    <td class="num">{{ entry.total_debit|floatformat:2 }}</td>
+                    <td class="num">{{ entry.total_credit|floatformat:2 }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+</body>
+</html>

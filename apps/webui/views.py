@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
-from apps.accounting.models import Expense
+from apps.accounting.models import Expense, JournalEntry
 from apps.accounting.services import (
     MissingAccountMappingError,
     UnbalancedEntryError,
@@ -2069,6 +2069,27 @@ def _default_range(request):
 @login_required
 def reports_home(request):
     return render(request, "webui/reports_home.html")
+
+
+@login_required
+def journal_entry_detail(request, pk):
+    entry = get_object_or_404(
+        JournalEntry.objects.select_related("branch", "created_by", "reversal_of")
+        .prefetch_related("lines__account"),
+        pk=pk,
+    )
+    return render(request, "webui/journal_entry_detail.html", {"entry": entry})
+
+
+@login_required
+def journal_entry_print(request, pk):
+    entry = get_object_or_404(
+        JournalEntry.objects.select_related("branch", "created_by")
+        .prefetch_related("lines__account"),
+        pk=pk,
+    )
+    biz = BusinessSettings.get_solo()
+    return render(request, "webui/print_journal_entry.html", {"entry": entry, "biz": biz})
 
 
 @login_required

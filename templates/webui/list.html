@@ -41,6 +41,9 @@
                             {% if cfg.form_fields %}
                                 <a href="{% url 'webui:edit' slug=cfg.slug pk=row.obj.pk %}" class="btn-ma-ghost btn-ma-sm">Edit</a>
                             {% endif %}
+                            {% if cfg.slug == "journal-entries" %}
+                                <a href="{% url 'webui:journal_entry_detail' pk=row.obj.pk %}" class="btn-ma btn-ma-sm">View</a>
+                            {% endif %}
                             {% if cfg.slug == "sales" %}
                                 <a href="{% url 'pos:receipt' sale_id=row.obj.pk %}" class="btn-ma btn-ma-sm" target="_blank" rel="noopener">Receipt</a>
                                 <form method="post" action="{% url 'webui:post_sale_to_ledger' pk=row.obj.pk %}" class="d-inline">
