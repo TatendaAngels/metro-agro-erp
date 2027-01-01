@@ -22,7 +22,10 @@
     <div class="ma-card">
         <div class="ma-card-header">
             <h2 class="ma-card-title">Products</h2>
-            <span class="text-muted small">F2 search &middot; F4 checkout</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted small">F2 search &middot; F4 checkout</span>
+                <a href="{% url 'pos:full' %}" class="btn-ma-ghost btn-ma-sm">Full Screen</a>
+            </div>
         </div>
         <input id="pos-search" class="ma-input mb-3" placeholder="Search by name, SKU or scan barcode..." autofocus>
         <div id="pos-product-grid" class="pos-product-grid">

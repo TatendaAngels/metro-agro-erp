@@ -1,0 +1,419 @@
+{% load static ma_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS — {{ business.business_name|default:"METRO AGRO HARDWARE" }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/ma-ui.css' %}">
+    <link rel="manifest" href="/manifest.json">
+    <style>
+        html, body { height: 100%; margin: 0; overflow: hidden; font-family: Inter, sans-serif; }
+        .pos-shell { display: flex; flex-direction: column; height: 100vh; background: #f3f6f4; }
+        .pos-topbar {
+            height: 56px; background: #0b1f14; color: #fff;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 18px; gap: 12px; flex-shrink: 0;
+        }
+        .pos-brand { display: flex; align-items: center; gap: 10px; }
+        .pos-brand img { height: 32px; width: 32px; border-radius: 6px; background: #fff; padding: 2px; }
+        .pos-brand-name { font-weight: 800; font-size: 14px; letter-spacing: .4px; }
+        .pos-brand-sub { font-size: 10px; color: #34d399; text-transform: uppercase; letter-spacing: 1.2px; }
+        .pos-exit {
+            background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.25);
+            padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; text-decoration: none;
+        }
+        .pos-exit:hover { background: rgba(239,68,68,.25); border-color: rgba(239,68,68,.5); color: #fff; }
+        .pos-user { font-size: 12px; color: #b8d9c7; }
+        .pos-main {
+            flex: 1; display: grid; grid-template-columns: 1.45fr 1fr;
+            gap: 18px; padding: 16px; overflow: hidden;
+        }
+        .pos-products-card, .pos-cart-card { display: flex; flex-direction: column; overflow: hidden; }
+        .pos-products-scroll, .pos-cart-scroll { flex: 1; overflow-y: auto; }
+        .pos-product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+        .pos-card {
+            background: #fff; border-radius: 12px; padding: 12px; cursor: pointer;
+            border: 1.5px solid #e2e8f0; transition: all .12s ease;
+            box-shadow: 0 1px 2px rgba(15,23,42,.05);
+        }
+        .pos-card:hover { border-color: #10b981; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,185,129,.16); }
+        .pos-card-img { width: 100%; height: 84px; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
+        .pos-card-name { font-weight: 700; font-size: 13px; color: #0f172a; }
+        .pos-card-meta { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .pos-card-price { font-weight: 800; color: #1d6b43; font-size: 14px; margin-top: 6px; }
+        .cart-qty-input { width: 64px; padding: 4px 6px; text-align: center; border-radius: 6px; border: 1.5px solid #e2e8f0; }
+        .pos-total-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+        .pos-grand-total { font-size: 22px; font-weight: 800; color: #123222; border-top: 2px solid #e2e8f0; padding-top: 10px; margin-top: 4px; }
+        @media (max-width: 1100px) {
+            html, body { overflow: auto; }
+            .pos-shell { height: auto; min-height: 100vh; }
+            .pos-main { grid-template-columns: 1fr; overflow: visible; }
+        }
+    </style>
+</head>
+<body>
+<div class="pos-shell">
+    <div class="pos-topbar">
+        <div class="pos-brand">
+            <img src="{% static 'img/logo.jpg' %}" alt="">
+            <div>
+                <div class="pos-brand-name">{{ business.business_name|default:"METRO AGRO HARDWARE" }}</div>
+                <div class="pos-brand-sub">Point of Sale</div>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <span id="pos-clock" class="pos-user"></span>
+            <span class="pos-user">{{ request.user.email }}</span>
+            <a href="{% url 'dashboard:today' %}" class="pos-exit">&#8592; Back to Dashboard</a>
+        </div>
+    </div>
+
+    <div class="pos-main">
+        <div class="ma-card pos-products-card p-3">
+            <div class="pos-toolbar mb-2">
+                <div class="pos-toolbar-left">
+                    <span id="network-pill" class="sync-pill sync-online">Online</span>
+                    <span class="sync-pill sync-pending">Pending sync: <strong id="pending-count">0</strong></span>
+                    <button type="button" class="btn-ma-ghost btn-ma-sm" onclick="syncNow()">Sync now</button>
+                </div>
+                <div class="pos-note">F2 search · F4 checkout</div>
+            </div>
+            <input id="pos-search" class="ma-input mb-2" placeholder="Search by name, SKU or scan barcode..." autofocus>
+            <div class="pos-products-scroll">
+                <div id="pos-product-grid" class="pos-product-grid">
+                    {% for p in products %}
+                    <div class="pos-card" onclick='addToCart({{ p.pk }}, "{{ p.name|escapejs }}", "{{ p.selling_price }}", "{{ p.tax_rate }}", "{{ p.unit.code|escapejs }}")'>
+                        {% if p.image %}<img src="{{ p.image.url }}" class="pos-card-img" alt="">{% endif %}
+                        <div class="pos-card-name">{{ p.name }}</div>
+                        <div class="pos-card-meta">{{ p.sku }} · {{ p.stock_on_hand|qty }} {{ p.unit.code }}</div>
+                        <div class="pos-card-price">{{ p.selling_price|money:business.default_currency }}</div>
+                    </div>
+                    {% empty %}
+                    <div class="text-muted py-4">No products yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="ma-card pos-cart-card p-3">
+            <div class="ma-card-header mb-2">
+                <h2 class="ma-card-title">Current Sale</h2>
+                <button type="button" class="btn-ma-ghost btn-ma-sm" onclick="clearCart()">Clear</button>
+            </div>
+            <div class="pos-cart-scroll">
+                <div class="mb-2">
+                    <label class="form-label small text-muted">Customer</label>
+                    <select id="pos-customer" class="ma-select">
+                        <option value="">Walk-in customer</option>
+                        {% for c in customers %}
+                        <option value="{{ c.pk }}">{{ c.name }} ({{ c.phone|default:"no phone" }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="ma-table-wrap mb-2">
+                    <table class="ma-table cart-table">
+                        <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+                        <tbody id="cart-body"><tr><td colspan="5" class="text-center text-muted py-3">Cart is empty</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="border-top pt-2">
+                <div class="pos-total-row"><span>Subtotal</span><strong id="cart-subtotal">{{ 0|money:business.default_currency }}</strong></div>
+                <div class="pos-total-row"><span>Tax</span><strong id="cart-tax">{{ 0|money:business.default_currency }}</strong></div>
+                <div class="pos-total-row pos-grand-total"><span>Total</span><strong id="cart-total">{{ 0|money:business.default_currency }}</strong></div>
+                <div class="mt-2">
+                    <label class="form-label small text-muted">Payment Method</label>
+                    <select id="pos-payment-method" class="ma-select mb-2">
+                        {% for val, label in payment_methods %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+                    </select>
+                    <label class="form-label small text-muted">Amount Received</label>
+                    <input id="pos-amount" type="number" step="0.01" min="0" class="ma-input mb-1" placeholder="Leave blank = exact total">
+                    <div id="pos-payment-feedback" class="small mb-2" style="min-height:18px;"></div>
+                    <button type="button" class="btn-ma w-100 py-3" onclick="checkout()">Complete Sale (F4)</button>
+                    <button type="button" class="btn-ma-ghost btn-ma-sm w-100 mt-2" onclick="holdSale()">Hold Sale</button>
+                </div>
+                <div id="pos-message" class="mt-2"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:1000;align-items:center;justify-content:center;">
+    <div class="ma-card" style="max-width:440px;width:92%;text-align:center;">
+        <h3 id="receipt-modal-title" style="margin-top:0;color:#123222;">Sale Completed</h3>
+        <p id="receipt-modal-summary" class="text-muted small mb-3"></p>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+            <button type="button" class="btn-ma w-100 py-2" id="btn-print-receipt">Print Receipt</button>
+            <button type="button" class="btn-ma-amber w-100 py-2" id="btn-pdf-receipt">Save as PDF / Print Preview</button>
+            <button type="button" class="btn-ma-ghost w-100 py-2" id="btn-skip-receipt">No Receipt / Continue</button>
+        </div>
+    </div>
+</div>
+
+<script>
+setInterval(() => {
+    const el = document.getElementById("pos-clock");
+    if (el) el.textContent = new Date().toLocaleTimeString();
+}, 1000);
+
+const CURRENCY = "{{ business.default_currency|default:'USD' }}";
+let cart = [];
+let cachedProducts = [];
+let deviceUuid = localStorage.getItem("ma_device_uuid");
+if (!deviceUuid) {
+    deviceUuid = crypto.randomUUID ? crypto.randomUUID() : "dev-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    localStorage.setItem("ma_device_uuid", deviceUuid);
+}
+
+function openDB() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open("metro_agro_pos", 1);
+        req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains("products")) db.createObjectStore("products", {keyPath:"id"});
+            if (!db.objectStoreNames.contains("offline_sales")) db.createObjectStore("offline_sales", {keyPath:"client_transaction_uuid"});
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function idbPut(store, value) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(store, "readwrite");
+        tx.objectStore(store).put(value);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+async function idbGetAll(store) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(store, "readonly");
+        const req = tx.objectStore(store).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function idbDelete(store, key) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(store, "readwrite");
+        tx.objectStore(store).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+function money(v) { return CURRENCY + " " + Number(v).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function showMsg(text, kind) {
+    document.getElementById("pos-message").innerHTML = `<div class="alert alert-${kind} py-2 mb-0">${text}</div>`;
+}
+function updateNetworkPill() {
+    const pill = document.getElementById("network-pill");
+    if (navigator.onLine) { pill.textContent = "Online"; pill.className = "sync-pill sync-online"; }
+    else { pill.textContent = "Offline mode"; pill.className = "sync-pill sync-offline"; }
+}
+async function refreshPendingCount() {
+    document.getElementById("pending-count").textContent = (await idbGetAll("offline_sales")).length;
+}
+async function cacheCatalogFromServer() {
+    try {
+        const res = await fetch("{% url 'pos:catalog' %}");
+        const data = await res.json();
+        cachedProducts = data.results || [];
+        for (const p of cachedProducts) await idbPut("products", p);
+    } catch (e) {}
+}
+async function loadCatalogFromIndexedDB() { cachedProducts = await idbGetAll("products"); }
+function renderProductGrid(list) {
+    const grid = document.getElementById("pos-product-grid");
+    grid.replaceChildren();
+    if (!list.length) {
+        const empty = document.createElement("div");
+        empty.className = "text-muted py-4";
+        empty.textContent = "No matching products.";
+        grid.appendChild(empty);
+        return;
+    }
+    for (const p of list) {
+        const card = document.createElement("div");
+        card.className = "pos-card";
+        card.addEventListener("click", () => addToCart(p.id, p.name, p.price, p.tax_rate, p.unit));
+        if (p.image) {
+            const image = document.createElement("img");
+            image.src = p.image;
+            image.alt = "";
+            image.className = "pos-card-img";
+            card.appendChild(image);
+        }
+        const name = document.createElement("div"); name.className = "pos-card-name"; name.textContent = p.name; card.appendChild(name);
+        const meta = document.createElement("div"); meta.className = "pos-card-meta"; meta.textContent = `${p.sku} · ${p.stock} ${p.unit}`; card.appendChild(meta);
+        const price = document.createElement("div"); price.className = "pos-card-price"; price.textContent = `${CURRENCY} ${Number(p.price).toFixed(2)}`; card.appendChild(price);
+        grid.appendChild(card);
+    }
+}
+function addToCart(id, name, price, taxRate, unit) {
+    const existing = cart.find(i => i.product_id === id);
+    if (existing) existing.quantity += 1;
+    else cart.push({product_id:id, name, unit_price:Number(price), tax_rate:Number(taxRate), quantity:1, unit});
+    renderCart();
+}
+function getCartTotal() { return cart.reduce((sum, i) => sum + i.unit_price * i.quantity * (1 + i.tax_rate / 100), 0); }
+function updatePaymentFeedback() {
+    const total = getCartTotal();
+    const method = document.getElementById("pos-payment-method").value;
+    const customerId = document.getElementById("pos-customer").value;
+    const amountInput = document.getElementById("pos-amount");
+    const raw = amountInput.value.trim();
+    const received = raw === "" ? total : parseFloat(raw);
+    const fb = document.getElementById("pos-payment-feedback");
+    const btn = document.querySelector('button[onclick="checkout()"]');
+    if (!fb) return;
+    if (total <= 0) { fb.textContent = ""; if (btn) btn.disabled = false; return; }
+    if (isNaN(received) || received < 0) { fb.innerHTML = '<span class="text-danger">Enter a valid amount.</span>'; if (btn) btn.disabled = true; return; }
+    const diff = received - total;
+    if (method === "credit") {
+        if (!customerId) { fb.innerHTML = '<span class="text-danger">Credit sales require a customer to be selected.</span>'; if (btn) btn.disabled = true; return; }
+        if (received > total) { fb.innerHTML = '<span class="text-danger">For credit sales, amount cannot exceed total.</span>'; if (btn) btn.disabled = true; return; }
+        fb.innerHTML = `<span class="text-success">Credit sale: ${money(received)} paid now, ${money(total - received)} on customer account.</span>`;
+        if (btn) btn.disabled = false;
+    } else if (diff < -0.001) {
+        fb.innerHTML = `<span class="text-danger">Amount received is less than total. Short by ${money(Math.abs(diff))}.</span>`;
+        if (btn) btn.disabled = true;
+    } else if (Math.abs(diff) <= 0.001) {
+        fb.innerHTML = '<span class="text-success">Exact payment.</span>'; if (btn) btn.disabled = false;
+    } else {
+        fb.innerHTML = `<span class="text-success">Change due: <strong>${money(diff)}</strong></span>`; if (btn) btn.disabled = false;
+    }
+}
+function renderCart() {
+    const body = document.getElementById("cart-body");
+    if (!cart.length) body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Cart is empty</td></tr>';
+    else body.innerHTML = cart.map((item, idx) => {
+        const gross = item.unit_price * item.quantity;
+        const tax = gross * item.tax_rate / 100;
+        return `<tr><td><strong>${item.name}</strong><div class="text-muted small">${item.unit}</div></td><td><input type="number" min="0.001" step="any" class="cart-qty-input" value="${item.quantity}" onchange="updateQty(${idx}, this.value)"></td><td>${money(item.unit_price)}</td><td><strong>${money(gross + tax)}</strong></td><td><button type="button" class="btn-ma-danger btn-ma-sm" onclick="removeItem(${idx})">×</button></td></tr>`;
+    }).join("");
+    let subtotal = 0, tax = 0;
+    cart.forEach(i => { const gross = i.unit_price * i.quantity; subtotal += gross; tax += gross * i.tax_rate / 100; });
+    document.getElementById("cart-subtotal").textContent = money(subtotal);
+    document.getElementById("cart-tax").textContent = money(tax);
+    document.getElementById("cart-total").textContent = money(subtotal + tax);
+    updatePaymentFeedback();
+}
+function updateQty(idx, val) { const q = parseFloat(val); if (isNaN(q) || q <= 0) cart.splice(idx, 1); else cart[idx].quantity = q; renderCart(); }
+function removeItem(idx) { cart.splice(idx, 1); renderCart(); }
+function clearCart() { if (confirm("Clear current cart?")) { cart = []; renderCart(); } }
+
+async function checkout() {
+    if (!cart.length) { showMsg("Cart is empty.", "danger"); return; }
+    const total = getCartTotal();
+    const method = document.getElementById("pos-payment-method").value;
+    const customerId = document.getElementById("pos-customer").value || null;
+    const amountInput = document.getElementById("pos-amount");
+    const received = amountInput.value.trim() === "" ? total : parseFloat(amountInput.value);
+    if (isNaN(received) || received < 0) { showMsg("Enter a valid amount received.", "danger"); return; }
+    if (method === "credit") {
+        if (!customerId) { showMsg("Credit sale requires selecting a customer first.", "danger"); return; }
+        if (received > total) { showMsg("For credit sales, amount received cannot exceed total.", "danger"); return; }
+    } else if (received < total - 0.001) { showMsg(`Amount received is less than total. Short by ${money(total - received)}.`, "danger"); return; }
+    const clientUuid = crypto.randomUUID ? crypto.randomUUID() : "tx-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    const payload = {client_transaction_uuid:clientUuid, customer_id:customerId, items:cart.map(i => ({product_id:i.product_id, quantity:i.quantity, unit_price:i.unit_price, tax_rate:i.tax_rate})), payments:[{method, amount:received}]};
+    if (!navigator.onLine) { await saveOfflineSale(payload, total, received); return; }
+    try {
+        const res = await fetch("{% url 'pos:checkout' %}", {method:"POST", headers:{"Content-Type":"application/json","X-CSRFToken":"{{ csrf_token }}"}, body:JSON.stringify(payload)});
+        const data = await res.json();
+        if (data.ok) {
+            cart = []; renderCart(); amountInput.value = "";
+            await cacheCatalogFromServer(); renderProductGrid(cachedProducts);
+            showReceiptModal(data.sale_id, data.sale_number, data.change_due);
+        } else showMsg(data.error || "Checkout failed.", "danger");
+    } catch (e) { await saveOfflineSale(payload, total, received); }
+}
+let lastSaleId = null;
+function showReceiptModal(saleId, saleNumber, changeDue) {
+    lastSaleId = saleId;
+    document.getElementById("receipt-modal-summary").textContent = `Receipt ${saleNumber} · Change: ${money(changeDue)}`;
+    document.getElementById("receipt-modal").style.display = "flex";
+}
+function openReceipt(autoprint) {
+    if (!lastSaleId) return;
+    const url = "{% url 'pos:receipt' sale_id=999999 %}".replace("999999", encodeURIComponent(lastSaleId));
+    window.open(url + (autoprint ? "?autoprint=1" : ""), "_blank", "noopener");
+    document.getElementById("receipt-modal").style.display = "none";
+}
+document.getElementById("btn-print-receipt").addEventListener("click", () => openReceipt(true));
+document.getElementById("btn-pdf-receipt").addEventListener("click", () => openReceipt(false));
+document.getElementById("btn-skip-receipt").addEventListener("click", () => { document.getElementById("receipt-modal").style.display = "none"; });
+
+async function saveOfflineSale(payload, total, payAmount) {
+    await idbPut("offline_sales", {client_transaction_uuid:payload.client_transaction_uuid, customer_id:payload.customer_id, items:payload.items, payments:payload.payments, total, payAmount, created_at:new Date().toISOString()});
+    await refreshPendingCount();
+    showMsg("Saved offline. <strong>PROVISIONAL RECEIPT — NOT A ZIMRA FISCAL TAX INVOICE</strong>. Will sync when online.", "warning");
+    cart = []; renderCart(); document.getElementById("pos-amount").value = "";
+}
+async function syncNow() {
+    if (!navigator.onLine) { showMsg("Still offline. Sales remain queued.", "warning"); return; }
+    const queued = await idbGetAll("offline_sales");
+    if (!queued.length) { showMsg("Nothing to sync.", "info"); return; }
+    try {
+        const res = await fetch("{% url 'pos:sync' %}", {method:"POST", headers:{"Content-Type":"application/json","X-CSRFToken":"{{ csrf_token }}"}, body:JSON.stringify({device_uuid:deviceUuid, sales:queued})});
+        const data = await res.json();
+        if (data.ok) {
+            for (const d of data.details || []) if (d.status === "applied" || d.status === "duplicate") await idbDelete("offline_sales", d.client_transaction_uuid);
+            await refreshPendingCount();
+            showMsg(`Sync complete: ${data.applied} applied, ${data.duplicate} duplicate, ${data.failed} failed.`, data.failed ? "warning" : "success");
+            await cacheCatalogFromServer(); renderProductGrid(cachedProducts);
+        } else showMsg(data.error || "Sync failed.", "danger");
+    } catch (e) { showMsg("Sync request failed — will retry when online.", "warning"); }
+}
+async function holdSale() {
+    if (!cart.length) return;
+    try {
+        const res = await fetch("{% url 'pos:hold' %}", {method:"POST", headers:{"Content-Type":"application/json","X-CSRFToken":"{{ csrf_token }}"}, body:JSON.stringify({label:"Held", cart})});
+        const data = await res.json();
+        if (data.ok) { showMsg("Sale held.", "info"); cart = []; renderCart(); }
+    } catch (e) { showMsg("Cannot hold while offline.", "warning"); }
+}
+document.addEventListener("keydown", e => {
+    if (e.key === "F2") { e.preventDefault(); document.getElementById("pos-search").focus(); }
+    if (e.key === "F4") { e.preventDefault(); checkout(); }
+});
+const searchInput = document.getElementById("pos-search");
+let searchTimer = null;
+document.getElementById("pos-amount").addEventListener("input", updatePaymentFeedback);
+document.getElementById("pos-payment-method").addEventListener("change", updatePaymentFeedback);
+document.getElementById("pos-customer").addEventListener("change", updatePaymentFeedback);
+searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (navigator.onLine) {
+            try {
+                const res = await fetch("{% url 'pos:search' %}?q=" + encodeURIComponent(q));
+                const data = await res.json(); renderProductGrid(data.results || []); return;
+            } catch (e) {}
+        }
+        renderProductGrid(cachedProducts.filter(p => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode || "").includes(q)).slice(0,30));
+    },160);
+});
+async function init() {
+    updateNetworkPill();
+    window.addEventListener("online", () => { updateNetworkPill(); syncNow(); });
+    window.addEventListener("offline", updateNetworkPill);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    await cacheCatalogFromServer();
+    await loadCatalogFromIndexedDB();
+    if (cachedProducts.length) renderProductGrid(cachedProducts);
+    await refreshPendingCount();
+    if (navigator.onLine) syncNow();
+}
+init();
+</script>
+</body>
+</html>

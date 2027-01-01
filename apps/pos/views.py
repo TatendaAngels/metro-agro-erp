@@ -26,10 +26,24 @@ def pos_terminal(request):
     ).select_related("category", "unit")
     customers = Customer.objects.filter(is_active=True)
     held = HeldSale.objects.filter(branch=branch) if branch else HeldSale.objects.none()
-    return render(request, "pos/terminal.html", {
+    return render(request, "pos/pos_full.html", {
         "products": products,
         "customers": customers,
         "held_sales": held,
+        "payment_methods": SalePayment.METHOD_CHOICES,
+    })
+
+
+@login_required
+def pos_full(request):
+    branch = getattr(request.user, "default_branch", None)
+    products = Product.objects.filter(
+        status=Product.STATUS_ACTIVE
+    ).select_related("category", "unit")
+    customers = Customer.objects.filter(is_active=True)
+    return render(request, "pos/pos_full.html", {
+        "products": products,
+        "customers": customers,
         "payment_methods": SalePayment.METHOD_CHOICES,
     })
 
