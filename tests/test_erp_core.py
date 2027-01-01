@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.accounting.models import Account, JournalEntry
 from apps.accounting.services import UnbalancedEntryError, post_journal_entry
 from apps.core.models import Branch, BusinessSettings, Category, UnitOfMeasure, Warehouse
+from apps.customers.models import Customer, CustomerPayment
 from apps.inventory.models import Product, StockMovement
 from apps.inventory.services import InsufficientStockError, issue_stock, receive_stock
 from apps.sales.services import create_sale, process_sale_return
@@ -319,4 +320,57 @@ class OpeningBalancesTests(ERPBaseTestCase):
                 status=JournalEntry.STATUS_POSTED,
             ).count(),
             1,
+        )
+
+
+class CustomerPaymentTests(ERPBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.customer = Customer.objects.create(name="Test Customer")
+        self.cash_account = Account.objects.create(
+            code="1000", name="Cash", account_type=Account.TYPE_ASSET
+        )
+        self.bank_account = Account.objects.create(
+            code="1100", name="Bank", account_type=Account.TYPE_ASSET
+        )
+        self.ar_account = Account.objects.create(
+            code="1200", name="Accounts Receivable", account_type=Account.TYPE_ASSET
+        )
+        self.biz.cash_account = self.cash_account
+        self.biz.bank_account = self.bank_account
+        self.biz.accounts_receivable = self.ar_account
+        self.biz.save()
+        self.client.force_login(self.user)
+
+    def test_customer_payment_records_and_posts_to_ledger(self):
+        response = self.client.post(
+            reverse("webui:simple_customer_payment_add"),
+            {
+                "customer": self.customer.pk,
+                "amount": "42.00",
+                "method": "ecocash",
+                "payment_date": "2027-01-01",
+                "reference": "RCPT-42",
+                "notes": "",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("webui:simple_customer_payments"),
+        )
+        payment = CustomerPayment.objects.get()
+        entry = JournalEntry.objects.get(
+            reference_type="CustomerPayment",
+            reference_id=str(payment.pk),
+        )
+        self.assertEqual(entry.total_debit, Decimal("42.00"))
+        self.assertEqual(entry.total_credit, Decimal("42.00"))
+        self.assertEqual(
+            entry.lines.get(account=self.cash_account).debit,
+            Decimal("42.00"),
+        )
+        self.assertEqual(
+            entry.lines.get(account=self.ar_account).credit,
+            Decimal("42.00"),
         )

@@ -458,6 +458,50 @@ def post_supplier_payment_journal(payment, business_settings, user=None):
 
 
 @transaction.atomic
+def post_customer_payment_journal(payment, business_settings, user=None):
+    if JournalEntry.objects.filter(
+        reference_type="CustomerPayment",
+        reference_id=str(payment.pk),
+    ).exists():
+        return None, "already_posted"
+
+    try:
+        ar_acc = _get_mapping_account(business_settings, "accounts_receivable")
+        credit_acc = _get_mapping_account(
+            business_settings,
+            "bank_account" if payment.method in ("bank", "card") else "cash_account",
+        )
+    except MissingAccountMappingError as exc:
+        return None, str(exc)
+
+    try:
+        entry = post_journal_entry(
+            date=payment.payment_date,
+            description=f"Customer payment — {payment.customer.name}",
+            lines=[
+                {
+                    "account": credit_acc,
+                    "debit": payment.amount,
+                    "credit": 0,
+                    "description": f"Payment received ({payment.method})",
+                },
+                {
+                    "account": ar_acc,
+                    "debit": 0,
+                    "credit": payment.amount,
+                    "description": f"AR settled — {payment.customer.name}",
+                },
+            ],
+            reference_type="CustomerPayment",
+            reference_id=str(payment.pk),
+            user=user,
+        )
+        return entry, None
+    except (UnbalancedEntryError, ValueError) as exc:
+        return None, str(exc)
+
+
+@transaction.atomic
 def post_expense(expense: Expense, business_settings, user=None):
     if expense.journal_entry_id:
         return expense.journal_entry, None

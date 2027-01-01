@@ -23,6 +23,7 @@ from apps.accounting.models import Account, Expense, JournalEntry
 from apps.accounting.services import (
     MissingAccountMappingError,
     UnbalancedEntryError,
+    post_customer_payment_journal,
     post_journal_entry,
 )
 from apps.core.models import (
@@ -31,7 +32,7 @@ from apps.core.models import (
     ReceiptSettings,
     UnitOfMeasure,
 )
-from apps.customers.models import Customer
+from apps.customers.models import Customer, CustomerPayment
 from apps.inventory.models import Product, StockMovement
 from apps.inventory.services import (
     InsufficientStockError,
@@ -85,6 +86,7 @@ from .forms import (
     SimpleSaleReturnForm,
     SimpleQuotationForm,
     SimpleCashShiftForm,
+    SimpleCustomerPaymentForm,
     SimpleUserCreateForm,
     SimpleUserEditForm,
     UnitForm,
@@ -861,6 +863,51 @@ def simple_customer_edit(request, pk):
         "form": form,
         "customer": customer,
         "is_edit": True,
+    })
+
+
+@login_required
+def simple_customer_payments(request):
+    payments = CustomerPayment.objects.select_related(
+        "customer", "received_by"
+    ).order_by("-payment_date")[:200]
+    return render(request, "webui/simple_customer_payments.html", {
+        "payments": payments,
+    })
+
+
+@login_required
+def simple_customer_payment_create(request):
+    form = SimpleCustomerPaymentForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        payment = form.save(commit=False)
+        payment.received_by = request.user
+        payment.save()
+
+        entry, posting_error = post_customer_payment_journal(
+            payment,
+            BusinessSettings.get_solo(),
+            user=request.user,
+        )
+        if entry:
+            messages.success(
+                request,
+                f"Customer payment of {payment.amount} recorded and posted for {payment.customer.name}.",
+            )
+        elif posting_error == "already_posted":
+            messages.success(
+                request,
+                f"Customer payment of {payment.amount} recorded for {payment.customer.name}; its ledger entry was already posted.",
+            )
+        else:
+            messages.warning(
+                request,
+                f"Customer payment recorded for {payment.customer.name}, but not posted to the accounting ledger: {posting_error}",
+            )
+        return redirect("webui:simple_customer_payments")
+
+    return render(request, "webui/simple_customer_payment_form.html", {
+        "form": form,
     })
 
 

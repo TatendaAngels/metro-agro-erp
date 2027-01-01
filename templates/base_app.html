@@ -106,6 +106,10 @@
            href="{% url 'webui:simple_customers' %}">
             Customers
         </a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_customer_payments' or request.resolver_match.url_name == 'simple_customer_payment_add' %}active{% endif %}"
+           href="{% url 'webui:simple_customer_payments' %}">
+            Customer Payments
+        </a>
 
         <div class="ma-nav-label">Accounting &amp; Finance</div>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'simple_expenses' or request.resolver_match.url_name == 'simple_expense_add' %}active{% endif %}"

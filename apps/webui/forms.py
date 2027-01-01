@@ -8,7 +8,7 @@ from django.contrib.auth.models import Group
 from apps.accounting.models import Account, Expense
 from apps.accounts.models import User
 from apps.core.models import Branch, UnitOfMeasure, Warehouse
-from apps.customers.models import Customer
+from apps.customers.models import Customer, CustomerPayment
 from apps.inventory.models import Product
 from apps.purchasing.models import (
     GoodsReceivedNote,
@@ -1018,3 +1018,54 @@ class OpeningBalanceForm(forms.Form):
             "placeholder": "e.g. Starting balances as at 01 Jan 2027",
         }),
     )
+
+
+class SimpleCustomerPaymentForm(forms.ModelForm):
+    method = forms.ChoiceField(
+        label="Paid By",
+        choices=[
+            ("cash", "Cash"),
+            ("ecocash", "EcoCash"),
+            ("card", "Card"),
+            ("bank", "Bank Transfer"),
+        ],
+        widget=forms.Select(attrs={"class": "ma-select"}),
+    )
+
+    class Meta:
+        model = CustomerPayment
+        fields = [
+            "customer", "amount", "method", "reference",
+            "payment_date", "notes",
+        ]
+        labels = {
+            "customer": "Customer",
+            "amount": "Amount Paid",
+            "reference": "Reference / Receipt No (optional)",
+            "payment_date": "Payment Date",
+            "notes": "Notes (optional)",
+        }
+        widgets = {
+            "customer": forms.Select(attrs={"class": "ma-select"}),
+            "amount": forms.NumberInput(attrs={
+                "class": "ma-input", "step": "0.01", "min": "0.01"
+            }),
+            "reference": forms.TextInput(attrs={
+                "class": "ma-input", "placeholder": "Optional"
+            }),
+            "payment_date": forms.DateInput(attrs={
+                "class": "ma-input", "type": "date"
+            }),
+            "notes": forms.Textarea(attrs={
+                "class": "ma-input", "rows": 2, "placeholder": "Optional"
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        from django.utils import timezone
+
+        super().__init__(*args, **kwargs)
+        self.fields["customer"].queryset = Customer.objects.filter(
+            is_active=True
+        ).order_by("name")
+        self.fields["payment_date"].initial = timezone.localdate()

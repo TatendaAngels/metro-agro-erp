@@ -1,0 +1,43 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Customer Payments — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Customer Payments{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="text-muted small">Payments received from customers</div>
+    <a href="{% url 'webui:simple_customer_payment_add' %}" class="btn-ma">+ Record Customer Payment</a>
+</div>
+
+<div class="ma-card p-0" style="overflow:hidden;">
+    <div class="ma-table-wrap">
+        <table class="ma-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th>Received By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td>{{ p.payment_date|date:"d M Y" }}</td>
+                    <td class="fw-bold">{{ p.customer.name }}</td>
+                    <td class="fw-bold">{{ p.amount|money:business.default_currency }}</td>
+                    <td>{{ p.method }}</td>
+                    <td>{{ p.reference|default:"—" }}</td>
+                    <td>{{ p.received_by.full_name|default:p.received_by.email|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No customer payments recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
