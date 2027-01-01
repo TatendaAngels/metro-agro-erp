@@ -1,7 +1,7 @@
 import csv
 import io
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.apps import apps
 from django import forms
@@ -19,10 +19,11 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
-from apps.accounting.models import Expense, JournalEntry
+from apps.accounting.models import Account, Expense, JournalEntry
 from apps.accounting.services import (
     MissingAccountMappingError,
     UnbalancedEntryError,
+    post_journal_entry,
 )
 from apps.core.models import (
     BusinessSettings,
@@ -70,6 +71,7 @@ from apps.sales.services import (
 
 from .forms import (
     AddStockForm,
+    OpeningBalanceForm,
     RemoveStockForm,
     ReceiveGoodsForm,
     SimpleCustomerForm,
@@ -227,10 +229,148 @@ def business_settings_2026(request):
         "form": form,
         "biz": biz,
     })
+
+
     from apps.inventory.services import (
     approve_stock_count, dispatch_transfer, receive_transfer,
 )
 from apps.inventory.models import StockCount, StockTransfer
+
+
+@login_required
+def opening_balances(request):
+    biz = BusinessSettings.get_solo()
+    total_inventory = sum(
+        (
+            (product.stock_on_hand or Decimal("0.00"))
+            * (product.purchase_price or Decimal("0.00"))
+            for product in Product.objects.all()
+        ),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    already_posted = JournalEntry.objects.filter(
+        reference_type="OpeningBalance",
+        status=JournalEntry.STATUS_POSTED,
+    ).first()
+
+    form = OpeningBalanceForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if already_posted:
+            messages.warning(
+                request,
+                "Opening balances have already been posted. Reverse the existing entry first if you need to change it.",
+            )
+            return redirect("webui:opening_balances")
+
+        cash = form.cleaned_data["opening_cash"]
+        bank = form.cleaned_data["opening_bank"]
+        notes = form.cleaned_data["notes"] or "Opening balances"
+        total_debit = total_inventory + cash + bank
+        if total_debit <= 0:
+            messages.info(request, "Nothing to post: no opening inventory, cash, or bank.")
+            return redirect("webui:opening_balances")
+
+        lines = []
+        if total_inventory > 0:
+            if not biz.inventory_account:
+                messages.error(request, "Inventory account is not mapped in Business Settings.")
+                return redirect("webui:opening_balances")
+            lines.append({
+                "account": biz.inventory_account,
+                "debit": total_inventory,
+                "credit": 0,
+                "description": "Opening inventory",
+            })
+        if cash > 0:
+            if not biz.cash_account:
+                messages.error(request, "Cash account is not mapped in Business Settings.")
+                return redirect("webui:opening_balances")
+            lines.append({
+                "account": biz.cash_account,
+                "debit": cash,
+                "credit": 0,
+                "description": "Opening cash",
+            })
+        if bank > 0:
+            if not biz.bank_account:
+                messages.error(request, "Bank account is not mapped in Business Settings.")
+                return redirect("webui:opening_balances")
+            lines.append({
+                "account": biz.bank_account,
+                "debit": bank,
+                "credit": 0,
+                "description": "Opening bank / mobile money",
+            })
+
+        try:
+            with transaction.atomic():
+                BusinessSettings.objects.select_for_update().get(pk=biz.pk)
+                already_posted = JournalEntry.objects.filter(
+                    reference_type="OpeningBalance",
+                    status=JournalEntry.STATUS_POSTED,
+                ).first()
+                if already_posted:
+                    messages.warning(
+                        request,
+                        "Opening balances have already been posted. Reverse the existing entry first if you need to change it.",
+                    )
+                    return redirect("webui:opening_balances")
+
+                equity_acc = Account.objects.filter(
+                    account_type=Account.TYPE_EQUITY,
+                    is_active=True,
+                ).order_by("code").first()
+                if not equity_acc:
+                    equity_acc, _ = Account.objects.get_or_create(
+                        code="3000",
+                        defaults={
+                            "name": "Owner's Equity",
+                            "account_type": Account.TYPE_EQUITY,
+                            "is_active": True,
+                        },
+                    )
+                if equity_acc.account_type != Account.TYPE_EQUITY or not equity_acc.is_active:
+                    messages.error(
+                        request,
+                        "Account code 3000 already exists but is not an active equity account. Configure an equity account and try again.",
+                    )
+                    return redirect("webui:opening_balances")
+
+                lines.append({
+                    "account": equity_acc,
+                    "debit": 0,
+                    "credit": total_debit,
+                    "description": "Opening capital / equity",
+                })
+                entry = post_journal_entry(
+                    date=timezone.localdate(),
+                    description=f"Opening Balances: {notes}",
+                    lines=lines,
+                    reference_type="OpeningBalance",
+                    reference_id="OPEN",
+                    user=request.user,
+                )
+        except (
+            IntegrityError,
+            MissingAccountMappingError,
+            UnbalancedEntryError,
+            ValueError,
+        ) as exc:
+            messages.error(request, f"Could not post opening balances: {exc}")
+            return redirect("webui:opening_balances")
+
+        messages.success(
+            request,
+            f"Opening balances posted as journal entry {entry.entry_number}.",
+        )
+        return redirect("webui:opening_balances")
+
+    return render(request, "webui/opening_balances.html", {
+        "form": form,
+        "total_inventory": total_inventory,
+        "already_posted": already_posted,
+        "biz": biz,
+    })
 
 
 @login_required

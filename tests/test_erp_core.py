@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounting.models import Account, JournalEntry
@@ -273,3 +274,49 @@ class AccountingTests(ERPBaseTestCase):
             )
 
         self.assertEqual(JournalEntry.objects.count(), 1)
+
+
+class OpeningBalancesTests(ERPBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.cash_account = Account.objects.create(
+            code="1000", name="Cash", account_type=Account.TYPE_ASSET
+        )
+        self.bank_account = Account.objects.create(
+            code="1100", name="Bank", account_type=Account.TYPE_ASSET
+        )
+        self.inventory_account = Account.objects.create(
+            code="1200", name="Inventory", account_type=Account.TYPE_ASSET
+        )
+        self.biz.cash_account = self.cash_account
+        self.biz.bank_account = self.bank_account
+        self.biz.inventory_account = self.inventory_account
+        self.biz.save()
+        self.client.force_login(self.user)
+
+    def test_posts_balanced_opening_entry_only_once(self):
+        self.product.stock_on_hand = Decimal("3.000")
+        self.product.save()
+        url = reverse("webui:opening_balances")
+        payload = {
+            "opening_cash": "100.00",
+            "opening_bank": "50.00",
+            "notes": "Initial balances",
+        }
+
+        response = self.client.post(url, payload)
+
+        self.assertRedirects(response, url)
+        entry = JournalEntry.objects.get(reference_type="OpeningBalance")
+        self.assertEqual(entry.total_debit, Decimal("174.00"))
+        self.assertEqual(entry.total_credit, Decimal("174.00"))
+        self.assertEqual(entry.lines.count(), 4)
+
+        self.client.post(url, payload)
+        self.assertEqual(
+            JournalEntry.objects.filter(
+                reference_type="OpeningBalance",
+                status=JournalEntry.STATUS_POSTED,
+            ).count(),
+            1,
+        )

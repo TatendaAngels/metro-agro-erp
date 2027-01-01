@@ -995,3 +995,26 @@ class SimpleCashShiftForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
+
+
+class OpeningBalanceForm(forms.Form):
+    opening_cash = forms.DecimalField(
+        label="Opening Cash on Hand",
+        min_value=Decimal("0"),
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "ma-input", "step": "0.01"}),
+    )
+    opening_bank = forms.DecimalField(
+        label="Opening Bank / Mobile Money",
+        min_value=Decimal("0"),
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"class": "ma-input", "step": "0.01"}),
+    )
+    notes = forms.CharField(
+        label="Notes (optional)",
+        required=False,
+        widget=forms.TextInput(attrs={
+            "class": "ma-input",
+            "placeholder": "e.g. Starting balances as at 01 Jan 2027",
+        }),
+    )

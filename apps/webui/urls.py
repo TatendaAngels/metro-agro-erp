@@ -28,6 +28,7 @@ urlpatterns = [
     path("shop/import-export/suppliers/confirm/", views.import_suppliers_confirm, name="import_suppliers_confirm"),
     path("shop/export/journal.csv", views.export_journal_csv_view, name="export_journal_csv"),
     path("shop/journal-entries/<int:pk>/", views.journal_entry_detail, name="journal_entry_detail"),
+    path("shop/opening-balances/", views.opening_balances, name="opening_balances"),
     path("shop/print/journal-entry/<int:pk>/", views.journal_entry_print, name="journal_entry_print"),
     path("shop/export/purchases.csv", views.export_purchases_csv_view, name="export_purchases_csv"),
     path("shop/backup/", views.backup_center, name="backup_center"),

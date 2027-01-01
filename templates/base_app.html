@@ -114,6 +114,11 @@
            href="{% url 'webui:list' slug='accounts' %}">Chart of Accounts</a>
         <a class="ma-nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.kwargs.slug == 'journal-entries' %}active{% endif %}"
            href="{% url 'webui:list' slug='journal-entries' %}">Journal Ledger</a>
+        <a class="ma-nav-link {% if request.resolver_match.url_name == 'opening_balances' %}active{% endif %}"
+           href="{% url 'webui:opening_balances' %}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Opening Balances
+        </a>
 
         <div class="ma-nav-label">Reports</div>
         <a class="ma-nav-link {% if 'report' in request.resolver_match.url_name or request.resolver_match.url_name == 'reports_home' %}active{% endif %}"

@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% load ma_tags %}
+
+{% block title %}Opening Balances — METRO AGRO HARDWARE{% endblock %}
+{% block page_title %}Opening Balances{% endblock %}
+
+{% block content %}
+{% if already_posted %}
+<div class="alert alert-warning mb-4">
+    <strong>Opening balances already posted</strong> — journal entry <strong>{{ already_posted.entry_number }}</strong>
+    dated {{ already_posted.date|date:"d M Y" }}.
+    If you need to change them, reverse that entry from the Journal Ledger and post again.
+</div>
+{% else %}
+<div class="mb-4">
+    <a href="{% url 'dashboard:today' %}" class="btn-ma-ghost btn-ma-sm">← Back</a>
+</div>
+{% endif %}
+
+<div class="ma-card mb-4" style="max-width: 720px;">
+    <h2 class="ma-card-title mb-2">Post Opening Balances</h2>
+    <p class="text-muted small mb-4">
+        The system will post one journal entry:
+        <strong>Dr Inventory, Dr Cash, Dr Bank</strong> and
+        <strong>Cr Owner's Equity</strong>. This sets up your starting position so
+        Trial Balance and Balance Sheet are correct from day one.
+    </p>
+
+    <div class="kpi-strip" style="margin-bottom: 18px;">
+        <div class="kpi">
+            <div class="kpi-label">Opening Inventory (from products)</div>
+            <div class="kpi-value">{{ total_inventory|money:biz.default_currency }}</div>
+            <div class="kpi-sub">Stock × cost price</div>
+        </div>
+    </div>
+
+    {% if not already_posted %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">Opening Cash on Hand</label>
+                {{ form.opening_cash }}
+                {{ form.opening_cash.errors }}
+                <div class="text-muted small mt-1">Cash physically in the drawer on day one.</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted fw-semibold">Opening Bank / Mobile Money</label>
+                {{ form.opening_bank }}
+                {{ form.opening_bank.errors }}
+                <div class="text-muted small mt-1">Bank balance / EcoCash on day one.</div>
+            </div>
+            <div class="col-md-12">
+                <label class="form-label small text-muted fw-semibold">Notes (optional)</label>
+                {{ form.notes }}
+                {{ form.notes.errors }}
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn-ma">Post Opening Balances</button>
+            <a href="{% url 'dashboard:today' %}" class="btn-ma-ghost">Cancel</a>
+        </div>
+    </form>
+    {% else %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'webui:journal_entry_detail' pk=already_posted.pk %}" class="btn-ma">View Opening Entry</a>
+        <a href="{% url 'webui:list' slug='journal-entries' %}" class="btn-ma-ghost">Go to Journal Ledger</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
